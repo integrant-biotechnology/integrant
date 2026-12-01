@@ -3,10 +3,24 @@
 // programmes. Only the hero and the R&D band (05) are permanent dark bands;
 // everything between follows the theme (a first viewport of all contrast bands
 // makes the theme switch look broken), so the toggle visibly works on the page.
-// Copy rules live in src/data/innovation.ts.
+//
+// Every section carries a visual in the site's own language: the readout
+// strip, the drawn architecture, one schematic plate per product, the review
+// rail and "who decides" matrix, governance pictograms with an audit-record
+// plate, and line drawings for the programmes. Labels are HTML (type floor);
+// SVG carries geometry only. Copy rules live in src/data/innovation.ts — no
+// string on this page says more than that file does.
 import Base from '../layouts/Base.astro';
 import SubpageHero from '../components/SubpageHero.astro';
 import NeuralField from '../components/ui/NeuralField.astro';
+import OpNote from '../components/ui/OpNote.astro';
+import PhotoPlate from '../components/ui/PhotoPlate.astro';
+import Pictogram from '../components/ui/Pictogram.astro';
+import StatusPill from '../components/ui/StatusPill.astro';
+import WassupSchematic, { type SchematicKind } from '../components/ui/WassupSchematic.astro';
+import Molecule from '../components/ui/Molecule.astro';
+import { PRODUCT_DRAWINGS } from '../data/product-drawings';
+import { buildField } from '../lib/neural-field';
 import {
   WASSUP_PLATFORM,
   WASSUP_FOUNDATION,
@@ -19,6 +33,36 @@ import {
 
 const inUse = WASSUP_PRODUCTS.filter((p) => p.status === 'In use').length;
 const inDevelopment = WASSUP_PRODUCTS.length - inUse;
+const shortName = (name: string) => name.replace('Wassup ', '');
+const indexOf = (slug: string) => String(WASSUP_PRODUCTS.findIndex((p) => p.slug === slug) + 1).padStart(2, '0');
+
+// Readout strip — every value is a count of the data this page renders.
+const stats = [
+  { label: 'Products', value: WASSUP_PRODUCTS.length },
+  { label: 'Foundation services', value: WASSUP_FOUNDATION.length },
+  { label: 'Governance areas', value: WASSUP_GOVERNANCE.length },
+  { label: 'Steps to sign-off', value: WASSUP_STEPS.length },
+];
+
+// Architecture connectors: one drop per product column into the foundation
+// bus. Column centres follow the 5-column product grid exactly (equal
+// columns, uniform viewBox scaling), so the joints sit under each cell.
+const COLS = WASSUP_PRODUCTS.length;
+const colX = Array.from({ length: COLS }, (_, i) => Math.round(((i + 0.5) * 1000) / COLS));
+const busFrom = colX[0]!;
+const busTo = colX[COLS - 1]!;
+
+const schematicFor: Record<string, SchematicKind | undefined> = {
+  'first-opinion': 'first-opinion',
+  hive: 'hive',
+  genesis: 'genesis',
+};
+
+const signature = WASSUP_STEPS[3].icon;
+
+// Clinical-software programme visual: a small static lattice constellation.
+const lattice = buildField('lattice', 241);
+const archit = PRODUCT_DRAWINGS.archit!;
 ---
 
 <Base
@@ -44,7 +88,26 @@ const inDevelopment = WASSUP_PRODUCTS.length - inUse;
     backdrop="/photo/theatre-lights.jpg"
   />
 
-  <!-- 01 · The ecosystem: products on a shared foundation -->
+  <!-- Readout strip — the ecosystem in four counts, each derived from data -->
+  <section class="relative border-b border-hairline bg-base text-ink">
+    <div class="mx-auto max-w-6xl px-6 py-12 md:py-16">
+      <dl class="grid grid-cols-2 gap-px border border-hairline bg-hairline lg:grid-cols-4" data-reveal-group>
+        {
+          stats.map((s) => (
+            <div class="relative flex min-w-0 flex-col-reverse justify-end bg-base px-5 py-7 md:px-8 md:py-9" data-reveal-item>
+              <span class="corner corner-tr border-hairline-strong" aria-hidden="true" />
+              <dt class="readout mt-3 text-xs text-ink-2">{s.label}</dt>
+              <dd class="font-display text-5xl font-semibold tabular-nums text-ink md:text-6xl" data-count={s.value}>
+                {s.value}
+              </dd>
+            </div>
+          ))
+        }
+      </dl>
+    </div>
+  </section>
+
+  <!-- 01 · The ecosystem: the architecture, drawn -->
   <section class="relative overflow-hidden bg-base text-ink">
     <NeuralField variant="dense" seed={227} />
     <div class="relative mx-auto max-w-6xl px-6 py-16 md:py-32">
@@ -52,48 +115,112 @@ const inDevelopment = WASSUP_PRODUCTS.length - inUse;
       <h2 class="display-1 mt-6 max-w-4xl" data-reveal>{WASSUP_PLATFORM.heading}</h2>
       <p class="mt-8 max-w-3xl text-lg leading-relaxed text-ink-2" data-reveal>{WASSUP_PLATFORM.body}</p>
 
-      <!-- Layered architecture: products → foundation → review -->
-      <div class="mt-16 border border-hairline-strong" data-reveal>
-        <div class="border-b border-hairline px-6 py-6 md:px-8">
+      <div class="mt-16 border border-hairline-strong bg-base" data-reveal>
+        <!-- Products layer -->
+        <div class="px-5 pt-6 md:px-8 md:pt-8">
           <p class="readout text-xs text-ink-2">Products</p>
-          <ul class="mt-5 grid gap-px bg-hairline sm:grid-cols-2 lg:grid-cols-5">
+          <ul class="mt-5 grid gap-px border border-hairline bg-hairline sm:grid-cols-2 lg:grid-cols-5">
             {
-              WASSUP_PRODUCTS.map((product) => (
-                <li class="min-w-0 bg-base px-4 py-4">
-                  <p class="font-display text-xl font-semibold text-ink">{product.name.replace('Wassup ', '')}</p>
-                  <p class="readout mt-2 text-xs text-ink-2">{product.status}</p>
+              WASSUP_PRODUCTS.map((product, i) => (
+                <li class="min-w-0 bg-base">
+                  <a
+                    href={`#${product.slug}`}
+                    class="arch-cell flex h-full min-h-[44px] flex-col gap-4 px-4 py-5 transition-colors duration-300"
+                  >
+                    <span class="flex items-center justify-between gap-3">
+                      <span class="font-display text-2xl font-bold tabular-nums text-platinum">
+                        {String(i + 1).padStart(2, '0')}
+                      </span>
+                      <Pictogram paths={product.icon} draw={false} class="h-9 w-9 shrink-0 text-ink-2" />
+                    </span>
+                    <span class="font-display text-xl font-semibold text-ink">{shortName(product.name)}</span>
+                    <span class="mt-auto">
+                      <StatusPill status={product.status} class="text-xs" />
+                    </span>
+                  </a>
                 </li>
               ))
             }
           </ul>
         </div>
-        <div class="border-b border-hairline px-6 py-6 md:px-8">
+
+        <!-- Connectors: each product drops into the shared foundation bus.
+             Desktop only, and collapsed rather than display:none so the
+             draw-on can still measure it. -->
+        <div class="px-5 md:px-8" aria-hidden="true">
+          <svg
+            viewBox="0 0 1000 96"
+            class="block h-auto w-full text-ink-3 max-lg:invisible max-lg:h-6"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            focusable="false"
+            data-draw
+          >
+            {colX.map((x) => <path d={`M ${x} 0 V 48`} />)}
+            <path d={`M ${busFrom} 48 H ${busTo}`} />
+            <path d="M 500 48 V 96" />
+            <path d={`M ${busFrom} 48 H ${busTo}`} pathLength="100" class="line-pulse text-ink" stroke-width="2" data-no-draw />
+            {colX.map((x) => <circle cx={x} cy="48" r="4.5" fill="currentColor" stroke="none" class="text-platinum" data-no-draw />)}
+          </svg>
+        </div>
+
+        <!-- Foundation layer -->
+        <div class="px-5 pb-6 md:px-8 md:pb-8">
           <p class="readout text-xs text-ink-2">Shared foundation</p>
-          <ul class="mt-5 grid gap-px bg-hairline sm:grid-cols-2 lg:grid-cols-4">
+          <ul class="mt-5 grid gap-px border border-hairline bg-hairline sm:grid-cols-2 lg:grid-cols-4">
             {
               WASSUP_FOUNDATION.map((service) => (
-                <li class="min-w-0 bg-base px-4 py-4">
-                  <p class="text-body font-semibold text-ink">{service.label}</p>
-                  <p class="mt-1 text-sm leading-relaxed text-ink-2">{service.detail}</p>
+                <li class="flex min-w-0 gap-4 bg-base px-4 py-5">
+                  <Pictogram paths={service.icon} draw={false} class="mt-0.5 h-8 w-8 shrink-0 text-ink-2" />
+                  <span class="min-w-0">
+                    <span class="block text-body font-semibold text-ink">{service.label}</span>
+                    <span class="mt-1 block text-sm leading-relaxed text-ink-2">{service.detail}</span>
+                  </span>
                 </li>
               ))
             }
           </ul>
         </div>
-        <div class="flex flex-wrap items-center justify-between gap-4 px-6 py-6 md:px-8">
+
+        <!-- Governance baseline -->
+        <div class="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-hairline-strong px-5 py-6 md:px-8">
+          <Pictogram paths={signature} class="h-10 w-10 shrink-0 text-ink" />
           <p class="readout text-xs text-ink-2">Governance</p>
-          <p class="text-body text-ink">Designed so that a qualified person reviews outputs before they are relied on.</p>
+          <p class="min-w-0 basis-full text-body text-ink sm:flex-1 sm:basis-auto sm:text-right">
+            Designed so that a qualified person reviews outputs before they are relied on.
+          </p>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- 02 · The products — a register, one row each -->
+  <!-- 02 · The products — a rail, then one plate per product -->
   <section class="relative bg-raised text-ink">
     <NeuralField variant="lattice" seed={229} />
     <div class="relative mx-auto max-w-6xl px-6 py-16 md:py-32">
       <p class="eyebrow" data-reveal>02 — The products</p>
       <h2 class="display-1 mt-6 max-w-3xl" data-reveal>Five products, each built for one demanding job.</h2>
+
+      <nav aria-label="Wassup products" class="mt-12" data-reveal>
+        <ul class="flex flex-wrap gap-3">
+          {
+            WASSUP_PRODUCTS.map((product) => (
+              <li>
+                <a
+                  href={`#${product.slug}`}
+                  class="rail-chip inline-flex min-h-[44px] items-center gap-3 rounded-full border border-hairline-strong bg-base pr-5 pl-3 text-sm text-ink transition-colors duration-300"
+                >
+                  <Pictogram paths={product.icon} draw={false} class="h-6 w-6 shrink-0 text-ink-2" />
+                  <span class="font-display font-semibold">{shortName(product.name)}</span>
+                  {product.status === 'In use' && <span class="h-1.5 w-1.5 rounded-full bg-ink" aria-hidden="true" />}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </nav>
 
       {
         WASSUP_GROUPS.map((group) => (
@@ -103,28 +230,65 @@ const inDevelopment = WASSUP_PRODUCTS.length - inUse;
               <p class="text-body text-ink-2">{group.lede}</p>
             </div>
             <ol>
-              {WASSUP_PRODUCTS.filter((p) => p.group === group.id).map((product) => (
-                <li class="grid gap-8 border-b border-hairline py-10 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:gap-14" data-reveal>
-                  <div class="min-w-0">
-                    <p class="readout text-xs text-ink-2">
-                      {product.role} · <span class={product.status === 'In use' ? 'text-ink' : ''}>{product.status}</span>
-                    </p>
-                    <h4 class="mt-4 font-display text-3xl font-semibold text-ink md:text-4xl">{product.name}</h4>
-                    <p class="mt-5 text-body leading-relaxed text-ink-2">{product.summary}</p>
-                    <p class="mt-6 border-l border-hairline-strong pl-4 text-body leading-relaxed text-ink">
-                      {product.principle}
-                    </p>
-                  </div>
-                  <ul class="min-w-0 md:pt-10">
-                    {product.capabilities.map((capability, i) => (
-                      <li class="flex gap-5 border-t border-hairline py-4 first:border-t-0 md:first:border-t">
-                        <span class="readout mt-0.5 text-xs text-ink-2">{String(i + 1).padStart(2, '0')}</span>
-                        <p class="text-body leading-relaxed text-ink-2">{capability}</p>
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
+              {WASSUP_PRODUCTS.filter((p) => p.group === group.id).map((product, i) => {
+                const kind = schematicFor[product.slug];
+                const flip = i % 2 === 1;
+                return (
+                  <li
+                    id={product.slug}
+                    class="grid items-center gap-10 border-b border-hairline py-12 md:grid-cols-2 md:gap-14 md:py-16"
+                    data-reveal
+                  >
+                    <div class:list={['min-w-0', flip && 'md:order-2']}>
+                      <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
+                        <span class="font-display text-3xl font-bold tabular-nums text-platinum">{indexOf(product.slug)}</span>
+                        <StatusPill status={product.status} class="text-xs" />
+                      </div>
+                      <p class="readout mt-5 text-xs text-ink-2">{product.role}</p>
+                      <h4 class="mt-3 font-display text-3xl font-semibold text-ink md:text-4xl">{product.name}</h4>
+                      <p class="mt-5 text-body leading-relaxed text-ink-2">{product.summary}</p>
+                      <ul class="mt-6">
+                        {product.capabilities.map((capability, n) => (
+                          <li class="flex gap-5 border-t border-hairline py-3.5">
+                            <span class="readout mt-0.5 text-xs text-ink-2">{String(n + 1).padStart(2, '0')}</span>
+                            <p class="text-body leading-relaxed text-ink-2">{capability}</p>
+                          </li>
+                        ))}
+                      </ul>
+                      <p class="mt-6 border-l border-hairline-strong pl-4 text-body leading-relaxed text-ink">
+                        {product.principle}
+                      </p>
+                    </div>
+
+                    <div class:list={['min-w-0', flip && 'md:order-1']}>
+                      {product.slug === 'secretary' && (
+                        <div class="grid gap-5">
+                          <PhotoPlate
+                            src="/photo/phone.jpg"
+                            alt="A hand holding a mobile phone in low light"
+                            width={1200}
+                            height={800}
+                          />
+                          <WassupSchematic kind="console" caption={`${product.role} · ${product.status}`} />
+                        </div>
+                      )}
+                      {product.slug === 'doc' && (
+                        <figure class="relative flex flex-col border border-hairline bg-inset">
+                          <span class="corner corner-tl border-hairline-strong" aria-hidden="true" />
+                          <span class="corner corner-br border-hairline-strong" aria-hidden="true" />
+                          <div class="flex items-center justify-center px-6 py-10 md:py-14" aria-hidden="true">
+                            <OpNote class="w-full max-w-[19rem]" />
+                          </div>
+                          <figcaption class="readout border-t border-hairline px-5 py-3 text-xs text-ink-2">
+                            {product.role} · {product.status}
+                          </figcaption>
+                        </figure>
+                      )}
+                      {kind && <WassupSchematic kind={kind} caption={`${product.role} · ${product.status}`} />}
+                    </div>
+                  </li>
+                );
+              })}
             </ol>
           </div>
         ))
@@ -132,47 +296,99 @@ const inDevelopment = WASSUP_PRODUCTS.length - inUse;
     </div>
   </section>
 
-  <!-- 03 · How every product works -->
+  <!-- 03 · How every product works — the rail, then who decides -->
   <section class="relative bg-base text-ink">
-    <div class="mx-auto max-w-6xl px-6 py-16 md:py-32">
+    <NeuralField variant="edge" seed={231} />
+    <div class="relative mx-auto max-w-6xl px-6 py-16 md:py-32">
       <p class="eyebrow" data-reveal>03 — How Wassup works</p>
       <h2 class="display-1 mt-6 max-w-2xl" data-reveal>Drafted by Wassup. Decided by a person.</h2>
 
-      <ol class="mt-16 grid gap-x-8 gap-y-14 sm:grid-cols-2 lg:grid-cols-4">
-        {
-          WASSUP_STEPS.map((step) => (
-            <li class="relative min-w-0 border-t border-hairline pt-9" data-reveal>
-              <span
-                class="absolute -top-[3px] left-0 h-[5px] w-[5px] rounded-full bg-platinum"
-                aria-hidden="true"
-              />
-              <svg
-                viewBox="0 0 52 52"
-                class="h-12 w-12 text-ink-2"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                data-draw
-                aria-hidden="true"
-              >
-                {step.icon.map((d) => (
-                  <path d={d} />
-                ))}
-              </svg>
-              <p class="readout mt-6 text-xs text-platinum">
-                {step.index} — {step.label}
-              </p>
-              <p class="mt-4 text-body leading-relaxed text-ink-2">{step.copy}</p>
-            </li>
-          ))
-        }
-      </ol>
+      <div class="relative mt-16">
+        <!-- one impulse runs the whole rail (desktop, where it is one line) -->
+        <svg
+          viewBox="0 0 1000 4"
+          preserveAspectRatio="none"
+          class="pointer-events-none absolute inset-x-0 -top-[2px] hidden h-1 w-full text-ink lg:block"
+          fill="none"
+          stroke="currentColor"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path d="M 0 2 H 1000" pathLength="100" stroke-width="2" vector-effect="non-scaling-stroke" class="line-pulse" />
+        </svg>
+        <ol class="grid gap-y-14 sm:grid-cols-2 sm:gap-x-8 lg:grid-cols-4 lg:gap-x-0" data-reveal-group>
+          {
+            WASSUP_STEPS.map((step, i) => {
+              const gate = i === WASSUP_STEPS.length - 1;
+              return (
+                <li
+                  class:list={[
+                    'relative min-w-0 border-t pt-9 lg:pr-8',
+                    gate ? 'border-hairline-strong' : 'border-hairline',
+                  ]}
+                  data-reveal-item
+                >
+                  <span
+                    class:list={[
+                      'absolute left-0 rounded-full',
+                      gate ? '-top-[5px] h-[9px] w-[9px] bg-ink' : '-top-[3px] h-[5px] w-[5px] bg-platinum',
+                    ]}
+                    aria-hidden="true"
+                  />
+                  <Pictogram paths={step.icon} class={`h-12 w-12 ${gate ? 'text-ink' : 'text-ink-2'}`} />
+                  <p class:list={['readout mt-6 text-xs', gate ? 'text-ink' : 'text-platinum']}>
+                    {step.index} — {step.label}
+                  </p>
+                  <p class="mt-4 text-body leading-relaxed text-ink-2">{step.copy}</p>
+                </li>
+              );
+            })
+          }
+        </ol>
+      </div>
+
+      <!-- Who decides, product by product -->
+      <div class="mt-20" data-reveal>
+        <p class="readout text-xs text-ink-2">Who decides</p>
+        <div class="table-scroll mt-5 overflow-x-auto border-t border-hairline-strong" tabindex="0" aria-label="Who decides, product by product">
+          <table class="w-full min-w-[720px] border-collapse text-left">
+            <thead>
+              <tr class="border-b border-hairline">
+                <th scope="col" class="readout py-4 pr-6 text-xs font-semibold text-ink-2">Product</th>
+                <th scope="col" class="readout py-4 pr-6 text-xs font-semibold text-ink-2">01 — Capture</th>
+                <th scope="col" class="readout py-4 pr-6 text-xs font-semibold text-ink-2">03 — Draft</th>
+                <th scope="col" class="readout py-4 text-xs font-semibold text-ink">04 — Review &amp; sign</th>
+              </tr>
+            </thead>
+            <tbody>
+              {
+                WASSUP_PRODUCTS.map((product) => (
+                  <tr class="border-b border-hairline align-top">
+                    <th scope="row" class="whitespace-nowrap py-5 pr-6 font-normal">
+                      <span class="flex items-center gap-3">
+                        <Pictogram paths={product.icon} draw={false} class="h-7 w-7 shrink-0 text-ink-2" />
+                        <span class="font-display text-lg font-semibold text-ink">{shortName(product.name)}</span>
+                      </span>
+                    </th>
+                    <td class="py-5 pr-6 text-body leading-relaxed text-ink-2">{product.input}</td>
+                    <td class="py-5 pr-6 text-body leading-relaxed text-ink-2">{product.draft}</td>
+                    <td class="py-5">
+                      <span class="flex items-center gap-3">
+                        <Pictogram paths={signature} draw={false} class="h-7 w-7 shrink-0 text-ink" />
+                        <span class="text-body font-semibold leading-relaxed text-ink">{product.reviewer}</span>
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   </section>
 
-  <!-- 04 · Governance by design -->
+  <!-- 04 · Governance by design — pictogram cards beside an audit record -->
   <section class="relative bg-raised text-ink">
     <div class="mx-auto max-w-6xl px-6 py-16 md:py-32">
       <p class="eyebrow" data-reveal>04 — Governance by design</p>
@@ -182,21 +398,59 @@ const inDevelopment = WASSUP_PRODUCTS.length - inUse;
         foundation, so each product is built to them.
       </p>
 
-      <div class="mt-12 grid gap-px border border-hairline bg-hairline sm:grid-cols-2 lg:grid-cols-3">
-        {
-          WASSUP_GOVERNANCE.map((item) => (
-            <div class="relative flex min-w-0 flex-col bg-raised p-7" data-reveal>
-              <span class="corner corner-tr border-hairline-strong" aria-hidden="true" />
-              <h3 class="font-display text-2xl font-semibold text-ink">{item.title}</h3>
-              <p class="mt-4 text-body leading-relaxed text-ink-2">{item.body}</p>
+      <div class="mt-12 grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div class="grid gap-px border border-hairline bg-hairline sm:grid-cols-2" data-reveal-group>
+          {
+            WASSUP_GOVERNANCE.map((item) => (
+              <div class="relative flex min-w-0 flex-col bg-raised p-7" data-reveal-item>
+                <span class="corner corner-tr border-hairline-strong" aria-hidden="true" />
+                <Pictogram paths={item.icon} class="h-11 w-11 text-ink-2" />
+                <h3 class="mt-6 font-display text-2xl font-semibold text-ink">{item.title}</h3>
+                <p class="mt-4 text-body leading-relaxed text-ink-2">{item.body}</p>
+              </div>
+            ))
+          }
+        </div>
+
+        <!-- The audit record, as a plate: what "traceable" means, drawn.
+             Field names only; ruled bars stand in for values. Decorative. -->
+        <figure class="relative self-start border border-hairline bg-inset lg:sticky lg:top-28" aria-hidden="true" data-reveal>
+          <span class="corner corner-br border-hairline-strong" />
+          <div class="flex items-center justify-between border-b border-hairline px-6 py-4">
+            <span class="readout text-xs text-ink">Audit record</span>
+            <span class="level"><i style="--i: 0"></i><i style="--i: 1"></i><i style="--i: 2"></i><i style="--i: 3"></i></span>
+          </div>
+          <dl class="px-6">
+            {
+              [
+                { label: 'Sources', bars: [86, 64, 72] },
+                { label: 'Version', bars: [38] },
+                { label: 'Reviewer', bars: [58] },
+              ].map((row) => (
+                <div class="border-b border-hairline py-5">
+                  <dt class="readout text-xs text-ink-2">{row.label}</dt>
+                  <dd class="mt-3 space-y-2">
+                    {row.bars.map((w) => (
+                      <span class="block h-1.5 bg-ink-3" style={`width: ${w}%`} />
+                    ))}
+                  </dd>
+                </div>
+              ))
+            }
+            <div class="py-5">
+              <dt class="readout text-xs text-ink-2">Sign-off</dt>
+              <dd class="mt-2 flex items-center justify-between">
+                <Pictogram paths={signature} class="h-16 w-16 text-ink" />
+                <Pictogram paths={['M 14 27 L 22 35 L 38 17']} class="h-9 w-9 text-ink" />
+              </dd>
             </div>
-          ))
-        }
+          </dl>
+        </figure>
       </div>
     </div>
   </section>
 
-  <!-- 05 · Biomedical and device R&D -->
+  <!-- 05 · Biomedical and device R&D — each programme with its drawing -->
   <section data-contrast class="relative bg-base text-ink">
     <NeuralField variant="dense" seed={233} />
     <div class="mx-auto max-w-6xl px-6 py-16 md:py-32">
@@ -209,11 +463,42 @@ const inDevelopment = WASSUP_PRODUCTS.length - inUse;
 
       <div class="mt-12 grid gap-px border border-hairline bg-hairline sm:grid-cols-3">
         {
-          RD_PROGRAMMES.map((programme) => (
-            <div class="relative flex min-h-56 min-w-0 flex-col bg-base p-7" data-reveal>
+          RD_PROGRAMMES.map((programme, i) => (
+            <div class="relative flex min-w-0 flex-col bg-base" data-reveal>
               <span class="corner corner-tr border-hairline-strong" aria-hidden="true" />
-              <h3 class="font-display text-2xl font-semibold text-ink">{programme.title}</h3>
-              <p class="mt-4 text-body leading-relaxed text-ink-2">{programme.body}</p>
+              <div class="flex h-56 items-center justify-center border-b border-hairline px-6 py-6" aria-hidden="true">
+                {i === 0 && (
+                  <svg
+                    viewBox={archit.viewBox}
+                    class="h-full w-auto text-ink-2"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    focusable="false"
+                    data-draw
+                  >
+                    {archit.dashed && <path d={archit.dashed} data-no-draw stroke-dasharray="4 7" stroke-width="1" opacity="0.35" />}
+                    {archit.paths.map((d) => <path d={d} />)}
+                  </svg>
+                )}
+                {i === 1 && (
+                  <svg viewBox={`0 0 ${lattice.width} ${lattice.height}`} class="h-full w-full text-ink-2" fill="none" stroke="currentColor" focusable="false">
+                    {lattice.edges.map(([a, b]) => (
+                      <line x1={a.x.toFixed(1)} y1={a.y.toFixed(1)} x2={b.x.toFixed(1)} y2={b.y.toFixed(1)} stroke-width="2" opacity="0.5" />
+                    ))}
+                    {lattice.nodes.map((n) => (
+                      <circle cx={n.x.toFixed(1)} cy={n.y.toFixed(1)} r={(n.fired ? 9 : 5).toString()} fill="currentColor" stroke="none" class={n.fired ? 'text-ink' : ''} />
+                    ))}
+                  </svg>
+                )}
+                {i === 2 && <Molecule class="h-full w-auto" />}
+              </div>
+              <div class="p-7">
+                <h3 class="font-display text-2xl font-semibold text-ink">{programme.title}</h3>
+                <p class="mt-4 text-body leading-relaxed text-ink-2">{programme.body}</p>
+              </div>
             </div>
           ))
         }
@@ -226,3 +511,15 @@ const inDevelopment = WASSUP_PRODUCTS.length - inUse;
     </div>
   </section>
 </Base>
+
+<style>
+  @media (hover: hover) {
+    .arch-cell:hover,
+    .rail-chip:hover {
+      background-color: var(--color-raised);
+    }
+    .rail-chip:hover {
+      border-color: var(--color-ink);
+    }
+  }
+</style>
