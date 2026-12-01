@@ -1174,6 +1174,66 @@
     to { stroke-dashoffset: 0; }
   }
 
+  /* /innovation — monochrome status pill. 'In use' is solid ink, 'In
+     development' a hairline outline. Tokens only, so it inverts per theme
+     and inside contrast bands. */
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-height: 34px;
+    padding: 0.2rem 0.95rem;
+    border: 1px solid var(--color-hairline-control);
+    border-radius: 999px;
+    color: var(--color-ink-2);
+    white-space: nowrap;
+  }
+  .status-pill.is-live {
+    border-color: var(--color-ink);
+    background: var(--color-ink);
+    color: var(--color-base);
+  }
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--color-base);
+  }
+
+  /* A light impulse travelling a drawn line. Paths carrying it set
+     pathLength="100", so these units hold at any viewBox or breakpoint —
+     no per-path length to keep in sync. Hidden when motion is off (the kill
+     switch would otherwise park the impulse at the line's start). */
+  .line-pulse {
+    stroke-dasharray: 6 120;
+    stroke-dashoffset: 126;
+    stroke-linecap: round;
+    animation: line-run 4.2s linear infinite;
+    animation-delay: 1.8s;
+  }
+  @keyframes line-run {
+    to { stroke-dashoffset: 0; }
+  }
+
+  /* Secretary console: a playhead crossing the call waveform */
+  .playhead {
+    animation: playhead-run 6s linear infinite;
+  }
+  @keyframes playhead-run {
+    from { transform: translateX(0); }
+    to { transform: translateX(360px); }
+  }
+  html[data-motion='off'] .line-pulse,
+  html[data-motion='off'] .playhead {
+    visibility: hidden;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .line-pulse,
+    .playhead {
+      visibility: hidden;
+    }
+  }
+
   /* Sydney marker on the location plate: a slow aperture ring. Decorative,
      compositor-only, disabled under reduced motion with the static dot kept. */
   .map-marker-ring {
