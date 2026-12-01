@@ -1245,6 +1245,22 @@
     50% { opacity: 0.35; }
   }
 
+  /* Doc note: lines write themselves in, hold, fade and rewrite. The base
+     style is the written line, so the motion kill switch leaves it complete. */
+  .doc-write {
+    stroke-dasharray: 100;
+    stroke-dashoffset: 0;
+    animation: doc-write 9s var(--ease-precise) infinite;
+    animation-delay: calc(var(--i, 0) * 420ms);
+  }
+  @keyframes doc-write {
+    0% { stroke-dashoffset: 100; opacity: 0; }
+    3% { opacity: 0.6; }
+    22% { stroke-dashoffset: 0; }
+    86% { stroke-dashoffset: 0; opacity: 0.6; }
+    96%, 100% { stroke-dashoffset: 0; opacity: 0; }
+  }
+
   html[data-motion='off'] .line-pulse,
   html[data-motion='off'] .playhead {
     visibility: hidden;
