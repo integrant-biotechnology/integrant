@@ -1,0 +1,18 @@
+---
+// Monochrome status pill. 'In use' is solid ink; 'In development' is a
+// hairline outline. Tokens only, so it inverts in light mode and inside
+// contrast bands. The label is the status string itself — no new wording.
+import type { WassupStatus } from '../../data/innovation';
+
+interface Props {
+  status: WassupStatus;
+  class?: string;
+}
+
+const { status, class: className = '' } = Astro.props;
+---
+
+<span class:list={['status-pill readout', status === 'In use' ? 'is-live' : 'is-dev', className]}>
+  {status === 'In use' && <span class="status-dot" aria-hidden="true" />}
+  {status}
+</span>

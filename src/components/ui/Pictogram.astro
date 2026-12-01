@@ -1,0 +1,28 @@
+---
+// A hand-drawn stroke pictogram on the site's 52×52 grid — the markup the
+// Workflow stations and the /innovation steps use, as one component. Draws on
+// with svg[data-draw] unless `draw` is false (dense grids stay static so they
+// don't stack getTotalLength calls and scroll triggers). Always decorative.
+interface Props {
+  paths: readonly string[];
+  draw?: boolean;
+  class?: string;
+}
+
+const { paths, draw = true, class: className = 'h-12 w-12 text-ink-2' } = Astro.props;
+---
+
+<svg
+  viewBox="0 0 52 52"
+  class={className}
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+  focusable="false"
+  {...draw ? { 'data-draw': true } : {}}
+>
+  {paths.map((d) => <path d={d} />)}
+</svg>
