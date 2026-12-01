@@ -1,5 +1,6 @@
 ---
 import NeuralField from '../ui/NeuralField.astro';
+import Molecule from '../ui/Molecule.astro';
 // The Formula — regenerative medicine as an abstract bond-line molecule that
 // draws itself in hairlines on scroll ([data-draw] handled in motion.ts).
 // Deliberately abstract: evocative, TGA-safe, claims nothing specific.
@@ -23,27 +24,6 @@ import NeuralField from '../ui/NeuralField.astro';
       </p>
     </div>
 
-    <svg
-      viewBox="0 0 480 400"
-      class="mx-auto w-full max-w-md"
-      fill="none"
-      stroke="currentColor"
-      data-draw
-      data-reveal
-      aria-hidden="true"
-    >
-      <!-- bond-line hexagons -->
-      <path d="M 210.6 175 L 210.6 245 L 150 280 L 89.4 245 L 89.4 175 L 150 140 Z" stroke-width="1.5" class="text-ink-2"></path>
-      <path d="M 330.6 105 L 330.6 175 L 270 210 L 209.4 175 L 209.4 105 L 270 70 Z" stroke-width="1.5" class="text-ink-2"></path>
-      <path d="M 330.6 245 L 330.6 315 L 270 350 L 209.4 315 L 209.4 245 L 270 210 Z" stroke-width="1.5" class="text-ink-3"></path>
-      <!-- substituent bonds -->
-      <path d="M 150 140 L 150 76" stroke-width="1.5" class="text-ink-2"></path>
-      <path d="M 330.6 105 L 388 72" stroke-width="1.5" class="text-ink-2"></path>
-      <!-- atoms -->
-      <circle cx="150" cy="68" r="7" class="fill-ink/85" stroke="none"></circle>
-      <circle cx="394" cy="68" r="7" class="fill-ink/85" stroke="none"></circle>
-      <circle cx="209.4" cy="175" r="5" class="fill-ink/55" stroke="none"></circle>
-      <circle cx="330.6" cy="245" r="5" class="fill-ink/55" stroke="none"></circle>
-    </svg>
+    <Molecule class="mx-auto w-full max-w-md" reveal />
   </div>
 </section>

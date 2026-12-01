@@ -270,12 +270,22 @@ export async function initMotion(): Promise<void> {
         'path:not([data-no-draw]), line:not([data-no-draw]), polyline:not([data-no-draw]), circle:not([data-no-draw])'
       )
     ).filter((el) => typeof el.getTotalLength === 'function');
-    strokes.forEach((p) => {
-      const len = p.getTotalLength();
+    // A stroke inside a hidden or not-yet-laid-out SVG can throw or measure 0;
+    // skip it (it simply renders drawn) rather than abort the whole pass.
+    const measured = strokes.filter((p) => {
+      let len = 0;
+      try {
+        len = p.getTotalLength();
+      } catch {
+        return false;
+      }
+      if (!(len > 0)) return false;
       p.style.strokeDasharray = `${len}`;
       p.style.strokeDashoffset = `${len}`;
+      return true;
     });
-    gsap.to(strokes, {
+    if (!measured.length) return;
+    gsap.to(measured, {
       strokeDashoffset: 0,
       duration: 1.6,
       ease: 'power2.inOut',

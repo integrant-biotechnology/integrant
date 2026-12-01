@@ -1,0 +1,224 @@
+---
+// Wassup product schematics — one line drawing per product, mounted on the
+// same registration-cornered plate as ProductPlate so the Wassup products read
+// as the same family of engineering documents as the implants.
+//
+// Deliberately schematic, never a mock screen: three of these products are
+// in development, and a polished UI of an unbuilt product reads as a claim.
+// Geometry only (no SVG text, so nothing can fall under the type floor); the
+// caption below the drawing is the product's own role · status strings.
+//
+//   console        Secretary — call waveform, playhead, command-centre log
+//   first-opinion  report pages, numbered questions, cited sources, signature
+//   hive           de-identified case constellation, one path surfaced to a
+//                  point-of-care frame
+//   genesis        staged cascade, each stage closed by a review gate, ending
+//                  in a checklist
+//
+// Pulses and the playhead are CSS loops behind the motion gate; strokes draw
+// on via svg[data-draw]. Zero client JS.
+import { buildField } from '../../lib/neural-field';
+
+export type SchematicKind = 'console' | 'first-opinion' | 'hive' | 'genesis';
+
+interface Props {
+  kind: SchematicKind;
+  caption: string;
+  class?: string;
+}
+
+const { kind, caption, class: className = '' } = Astro.props;
+
+// --- console: a deterministic speech waveform (no Math.random at build) ---
+const bars = Array.from({ length: 46 }, (_, i) => {
+  const envelope = Math.sin((i / 45) * Math.PI) * 0.75 + 0.25;
+  const wobble = (Math.sin(i * 1.7) + Math.sin(i * 0.63 + 1) + 2) / 4;
+  return { x: 22 + i * 8, h: Math.max(4, Math.round(envelope * wobble * 52)) };
+});
+
+// --- hive: an organic field, scaled into the plate, with one surfaced path ---
+const field = buildField('organic', 307);
+const sx = 290 / field.width;
+const sy = 280 / field.height;
+const nodes = field.nodes.map((n) => ({ x: 10 + n.x * sx, y: 10 + n.y * sy, r: n.r }));
+const nodeIndex = new Map(field.nodes.map((n, i) => [n, i]));
+const edges = field.edges.map(([a, b]) => [nodes[nodeIndex.get(a)!]!, nodes[nodeIndex.get(b)!]!] as const);
+const targets = [
+  { x: 40, y: 180 },
+  { x: 110, y: 120 },
+  { x: 180, y: 170 },
+  { x: 250, y: 130 },
+];
+const chain: { x: number; y: number }[] = [];
+for (const t of targets) {
+  let best = nodes[0]!;
+  let bestD = Infinity;
+  for (const n of nodes) {
+    if (chain.includes(n)) continue;
+    const d = (n.x - t.x) ** 2 + (n.y - t.y) ** 2;
+    if (d < bestD) {
+      bestD = d;
+      best = n;
+    }
+  }
+  chain.push(best);
+}
+const surfaced = `M ${chain.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' L ')} L 318 150`;
+
+// --- genesis: five stages stepping down, each closed by a gate tick ---
+const stages = Array.from({ length: 5 }, (_, i) => ({
+  x: 20 + i * 26,
+  y: 22 + i * 52,
+  grades: [0.9 - i * 0.08, 0.62 + (i % 2) * 0.18, 0.4 + ((i + 1) % 3) * 0.12],
+}));
+const STAGE_W = 130;
+const STAGE_H = 34;
+---
+
+<figure class:list={['relative flex flex-col overflow-hidden border border-hairline bg-inset', className]}>
+  <span class="corner corner-tl border-hairline-strong" aria-hidden="true"></span>
+  <span class="corner corner-br border-hairline-strong" aria-hidden="true"></span>
+
+  <div class="flex flex-1 items-center justify-center px-5 py-8 md:px-8 md:py-10" aria-hidden="true">
+    {
+      kind === 'console' && (
+        <svg viewBox="0 0 400 300" class="h-auto w-full text-ink-2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false" data-draw>
+          {/* waveform frame */}
+          <path d="M 12 20 H 388 V 120 H 12 Z" stroke-width="1" class="text-hairline-strong" />
+          <path d="M 12 70 H 388" stroke-width="1" stroke-dasharray="3 6" opacity="0.35" data-no-draw />
+          {bars.map((b) => (
+            <line x1={b.x} x2={b.x} y1={70 - b.h / 2} y2={70 + b.h / 2} data-no-draw stroke-width="2" opacity="0.7" />
+          ))}
+          <g class="playhead text-ink">
+            <line x1="20" x2="20" y1="26" y2="114" stroke-width="1.5" data-no-draw />
+            <circle cx="20" cy="26" r="3" fill="currentColor" stroke="none" data-no-draw />
+          </g>
+          {/* command-centre log: glyph · ruled entry · flag */}
+          {[0, 1, 2, 3].map((i) => {
+            const y = 152 + i * 36;
+            return (
+              <>
+                <path d={`M 12 ${y + 18} H 388`} stroke-width="1" opacity="0.4" />
+                <path d={`M 22 ${y - 2} m -6 0 a 6 6 0 1 0 12 0 a 6 6 0 1 0 -12 0`} />
+                <path d={`M 44 ${y - 2} H ${44 + [150, 190, 120, 170][i]!}`} stroke-width="3" opacity="0.55" />
+                {i === 1 ? (
+                  <path d={`M 366 ${y - 10} L 376 ${y + 6} H 356 Z`} class="text-ink" />
+                ) : (
+                  <path d={`M 360 ${y - 2} L 365 ${y + 3} L 374 ${y - 7}`} />
+                )}
+              </>
+            );
+          })}
+        </svg>
+      )
+    }
+
+    {
+      kind === 'first-opinion' && (
+        <svg viewBox="0 0 400 300" class="h-auto w-full text-ink-2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false" data-draw>
+          {/* the bundle behind, the report in front */}
+          <path d="M 34 14 H 214 V 274" stroke-width="1" opacity="0.45" />
+          <path d="M 22 24 H 202 V 286 H 22 Z" />
+          <path d="M 36 42 H 140" stroke-width="3" class="text-ink" />
+          {/* numbered question blocks: index tick + response lines */}
+          {[0, 1, 2].map((i) => {
+            const y = 70 + i * 62;
+            return (
+              <>
+                <path d={`M 36 ${y} H 46 V ${y + 10} H 36 Z`} class="text-ink" />
+                <path d={`M 56 ${y + 2} H 186`} />
+                <path d={`M 56 ${y + 16} H 176`} opacity="0.6" />
+                <path d={`M 56 ${y + 30} H ${[150, 128, 164][i]}`} opacity="0.6" />
+              </>
+            );
+          })}
+          {/* signature line */}
+          <path d="M 36 266 H 120" stroke-width="1" opacity="0.6" />
+          <path d="M 40 258 C 48 246, 54 266, 62 254 C 70 242, 74 262, 84 252 C 90 246, 96 256, 104 250" class="text-ink" />
+          {/* cited sources, each with an audit tick */}
+          {[0, 1, 2].map((i) => {
+            const y = 44 + i * 78;
+            return (
+              <>
+                <path d={`M 262 ${y} H 378 V ${y + 54} H 262 Z`} />
+                <path d={`M 274 ${y + 16} H 352`} opacity="0.6" />
+                <path d={`M 274 ${y + 30} H 336`} opacity="0.6" />
+                <path d={`M 352 ${y + 40} L 357 ${y + 45} L 366 ${y + 36}`} class="text-ink" />
+              </>
+            );
+          })}
+          {/* citation leaders from response lines to their sources */}
+          <path d="M 188 74 C 226 74, 226 70, 262 70" stroke-width="1" stroke-dasharray="3 5" class="text-ink" data-no-draw />
+          <path d="M 188 136 C 226 136, 226 148, 262 148" stroke-width="1" stroke-dasharray="3 5" class="text-ink" data-no-draw />
+          <path d="M 188 198 C 226 198, 226 226, 262 226" stroke-width="1" stroke-dasharray="3 5" class="text-ink" data-no-draw />
+        </svg>
+      )
+    }
+
+    {
+      kind === 'hive' && (
+        <svg viewBox="0 0 400 300" class="h-auto w-full text-ink-2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false" data-draw>
+          {/* the de-identified field: static, quiet */}
+          <g opacity="0.4" data-no-draw>
+            {edges.map(([a, b]) => (
+              <line x1={a.x.toFixed(1)} y1={a.y.toFixed(1)} x2={b.x.toFixed(1)} y2={b.y.toFixed(1)} stroke-width="0.8" data-no-draw />
+            ))}
+            {nodes.map((n) => (
+              <circle cx={n.x.toFixed(1)} cy={n.y.toFixed(1)} r={Math.max(1.6, n.r * 0.7).toFixed(1)} fill="currentColor" stroke="none" data-no-draw />
+            ))}
+          </g>
+          {/* one path surfaced to the point of care */}
+          <path d={surfaced} stroke-width="2" class="text-ink" />
+          <path d={surfaced} stroke-width="2" pathLength="100" class="line-pulse text-ink" data-no-draw />
+          {chain.map((p) => (
+            <circle cx={p.x.toFixed(1)} cy={p.y.toFixed(1)} r="4.5" fill="currentColor" stroke="none" class="text-ink" data-no-draw />
+          ))}
+          {/* point-of-care frame: registration corners + surfaced references */}
+          <path d="M 318 96 V 84 H 330 M 376 84 H 388 V 96 M 388 204 V 216 H 376 M 330 216 H 318 V 204" class="text-ink" />
+          <path d="M 332 112 H 374" stroke-width="3" opacity="0.7" />
+          <path d="M 332 142 H 374" />
+          <path d="M 332 160 H 366" opacity="0.6" />
+          <path d="M 332 188 H 370" />
+        </svg>
+      )
+    }
+
+    {
+      kind === 'genesis' && (
+        <svg viewBox="0 0 400 300" class="h-auto w-full text-ink-2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false" data-draw>
+          {stages.map((s, i) => (
+            <>
+              <path d={`M ${s.x} ${s.y} H ${s.x + STAGE_W} V ${s.y + STAGE_H} H ${s.x} Z`} />
+              {/* evidence graded by strength */}
+              {s.grades.map((g, j) => (
+                <path d={`M ${s.x + 12} ${s.y + 10 + j * 7} H ${(s.x + 12 + g * 96).toFixed(1)}`} stroke-width="2" opacity={(0.85 - j * 0.2).toFixed(2)} />
+              ))}
+              {/* review gate closing the stage */}
+              <path d={`M ${s.x + STAGE_W + 16} ${s.y + STAGE_H / 2} m -9 0 a 9 9 0 1 0 18 0 a 9 9 0 1 0 -18 0`} class="text-ink" />
+              <path d={`M ${s.x + STAGE_W + 12} ${s.y + STAGE_H / 2} L ${s.x + STAGE_W + 15} ${s.y + STAGE_H / 2 + 3} L ${s.x + STAGE_W + 21} ${s.y + STAGE_H / 2 - 3}`} class="text-ink" />
+              {/* hand-off to the next stage */}
+              {i < stages.length - 1 && (
+                <path d={`M ${s.x + 24} ${s.y + STAGE_H} V ${s.y + 52}`} stroke-width="1" opacity="0.6" />
+              )}
+            </>
+          ))}
+          {/* the human-review checklist the cascade ends in */}
+          <path d={`M ${stages[4]!.x + STAGE_W + 25} ${stages[4]!.y + STAGE_H / 2} H 300`} stroke-width="1" />
+          <path d="M 300 176 H 388 V 290 H 300 Z" class="text-ink" />
+          {[0, 1, 2].map((i) => {
+            const y = 198 + i * 30;
+            return (
+              <>
+                <path d={`M 312 ${y - 6} H 324 V ${y + 6} H 312 Z`} />
+                <path d={`M 314 ${y} L 317 ${y + 3} L 323 ${y - 3}`} class="text-ink" />
+                <path d={`M 334 ${y} H ${[376, 366, 372][i]}`} opacity="0.6" />
+              </>
+            );
+          })}
+        </svg>
+      )
+    }
+  </div>
+
+  <figcaption class="readout relative border-t border-hairline px-5 py-3 text-xs text-ink-2">{caption}</figcaption>
+</figure>
