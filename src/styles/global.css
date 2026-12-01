@@ -1215,14 +1215,6 @@
     to { stroke-dashoffset: 0; }
   }
 
-  /* Secretary console: a playhead crossing the call waveform */
-  .playhead {
-    animation: playhead-run 6s linear infinite;
-  }
-  @keyframes playhead-run {
-    from { transform: translateX(0); }
-    to { transform: translateX(360px); }
-  }
   /* Hive comb: the surfaced run lights cell by cell towards the consult,
      and a few cells in the comb breathe. Keyframes start and end on the
      resting state, so the motion kill switch leaves the drawing at rest. */
@@ -1261,13 +1253,11 @@
     96%, 100% { stroke-dashoffset: 0; opacity: 0; }
   }
 
-  html[data-motion='off'] .line-pulse,
-  html[data-motion='off'] .playhead {
+  html[data-motion='off'] .line-pulse {
     visibility: hidden;
   }
   @media (prefers-reduced-motion: reduce) {
-    .line-pulse,
-    .playhead {
+    .line-pulse {
       visibility: hidden;
     }
   }
