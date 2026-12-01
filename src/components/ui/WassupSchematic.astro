@@ -8,7 +8,11 @@
 // Geometry only (no SVG text, so nothing can fall under the type floor); the
 // caption below the drawing is the product's own role · status strings.
 //
-//   console        Secretary — call waveform, playhead, command-centre log
+//   switchboard    Secretary — a 24-hour dial with the after-hours band
+//                  marked and the handset ringing at its centre; the caller
+//                  matched against the patient list, then routed three ways:
+//                  a message taken, an urgent flag texted to the practice team,
+//                  and a timestamped entry in the command-centre log
 //   doc            the scribe — the consultation's voice runs through a
 //                  transcription head and fans out into the sections of a
 //                  structured note: context retrieved into the history,
@@ -24,9 +28,9 @@
 //   genesis        the refinery — graded evidence, strands of reasoning held or
 //                  cleared at five review gates, converging into one package
 //
-// Pulses and the playhead are CSS loops behind the motion gate; strokes draw
+// Pulses are CSS loops behind the motion gate; strokes draw
 // on via svg[data-draw]. Zero client JS.
-export type SchematicKind = 'console' | 'doc' | 'first-opinion' | 'hive' | 'genesis';
+export type SchematicKind = 'switchboard' | 'doc' | 'first-opinion' | 'hive' | 'genesis';
 
 interface Props {
   kind: SchematicKind;
@@ -36,12 +40,38 @@ interface Props {
 
 const { kind, caption, class: className = '' } = Astro.props;
 
-// --- console: a deterministic speech waveform (no Math.random at build) ---
-const bars = Array.from({ length: 46 }, (_, i) => {
-  const envelope = Math.sin((i / 45) * Math.PI) * 0.75 + 0.25;
-  const wobble = (Math.sin(i * 1.7) + Math.sin(i * 0.63 + 1) + 2) / 4;
-  return { x: 22 + i * 8, h: Math.max(4, Math.round(envelope * wobble * 52)) };
+// --- switchboard: the practice line, around the clock. A 24-hour dial
+// (midnight at the top) carries a heavy after-hours band from 18:00 to 08:00
+// and a marker in the night; the handset rings at its centre. The caller is
+// matched against the patient list, then routed three ways: a message, an
+// urgent flag texted to the practice team, and a command-centre log entry.
+const DIAL = { x: 66, y: 150, r: 48 };
+const polar = (h: number, r: number) => {
+  const a = (h / 24) * Math.PI * 2;
+  return { x: +(DIAL.x + r * Math.sin(a)).toFixed(2), y: +(DIAL.y - r * Math.cos(a)).toFixed(2) };
+};
+const arc = (h0: number, h1: number, r: number) => {
+  const a = polar(h0, r);
+  const b = polar(h1, r);
+  const large = (((h1 - h0 + 24) % 24) / 24) * 360 > 180 ? 1 : 0;
+  return `M ${a.x} ${a.y} A ${r} ${r} 0 ${large} 1 ${b.x} ${b.y}`;
+};
+const dialTicks = Array.from({ length: 24 }, (_, h) => {
+  const a = polar(h, DIAL.r - 2);
+  const b = polar(h, DIAL.r - (h % 6 === 0 ? 10 : 6));
+  return { d: `M ${a.x} ${a.y} L ${b.x} ${b.y}`, major: h % 6 === 0 };
 });
+const NOW = polar(22, DIAL.r + 8);
+const rings = [60, 68, 76].map((r) => {
+  const a = { x: DIAL.x + r * Math.sin(Math.PI / 3), y: DIAL.y - r * Math.cos(Math.PI / 3) };
+  const b = { x: DIAL.x + r * Math.sin((2 * Math.PI) / 3), y: DIAL.y - r * Math.cos((2 * Math.PI) / 3) };
+  return `M ${a.x.toFixed(2)} ${a.y.toFixed(2)} A ${r} ${r} 0 0 1 ${b.x.toFixed(2)} ${b.y.toFixed(2)}`;
+});
+const PATIENTS = [128, 142, 156, 170, 184];
+const MATCH = 2;
+const LANES = [58, 150, 244];
+const lanes = LANES.map((y) => `M 210 ${PATIENTS[MATCH]} C 226 ${PATIENTS[MATCH]}, 220 ${y}, 236 ${y}`);
+const HANDSET = 'M 15 9 C 10 9, 8 13, 9 19 C 12 31, 21 40, 33 43 C 39 45, 43 41, 42 37 L 38 31 L 32 33 C 26 31, 21 26, 19 20 L 21 14 Z';
 
 // --- doc: the scribe. Speech enters on the left as a waveform that thins as
 // it is consumed by the transcription head; four threads leave the head and
@@ -194,34 +224,83 @@ const lensLow = `M 96 ${G_FOCUS.y + 124} C 200 ${G_FOCUS.y + 118}, 250 ${G_FOCUS
 
   <div class="flex flex-1 items-center justify-center px-5 py-8 md:px-8 md:py-10" aria-hidden="true">
     {
-      kind === 'console' && (
+      kind === 'switchboard' && (
         <svg viewBox="0 0 400 300" class="h-auto w-full text-ink-2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false" data-draw>
-          {/* waveform frame */}
-          <path d="M 12 20 H 388 V 120 H 12 Z" stroke-width="1" class="text-hairline-strong" />
-          <path d="M 12 70 H 388" stroke-width="1" stroke-dasharray="3 6" opacity="0.35" data-no-draw />
-          {bars.map((b) => (
-            <line x1={b.x} x2={b.x} y1={70 - b.h / 2} y2={70 + b.h / 2} data-no-draw stroke-width="2" opacity="0.7" />
-          ))}
-          <g class="playhead text-ink">
-            <line x1="20" x2="20" y1="26" y2="114" stroke-width="1.5" data-no-draw />
-            <circle cx="20" cy="26" r="3" fill="currentColor" stroke="none" data-no-draw />
+          {/* the 24-hour dial: practice hours fine, after hours heavy */}
+          <circle cx={DIAL.x} cy={DIAL.y} r={DIAL.r} stroke-width="1" opacity="0.5" />
+          {dialTicks.map((t) => <path d={t.d} stroke-width={t.major ? 1.6 : 1} opacity={t.major ? 0.9 : 0.5} data-no-draw />)}
+          <path d={arc(8, 18, DIAL.r + 8)} stroke-width="1" opacity="0.45" />
+          <path d={arc(18, 8, DIAL.r + 8)} stroke-width="4" class="text-ink" />
+          <circle cx={NOW.x} cy={NOW.y} r="5.5" class="text-ink" style="fill: var(--color-inset)" />
+          <circle cx={NOW.x} cy={NOW.y} r="2.5" fill="currentColor" stroke="none" class="hive-breathe text-ink" data-no-draw />
+          {/* the handset rings at the centre */}
+          <g transform={`translate(${DIAL.x - 19.5} ${DIAL.y - 19.5}) scale(0.75)`}>
+            <path d={HANDSET} stroke-width="2" class="text-ink" />
           </g>
-          {/* command-centre log: glyph · ruled entry · flag */}
-          {[0, 1, 2, 3].map((i) => {
-            const y = 152 + i * 36;
-            return (
-              <>
-                <path d={`M 12 ${y + 18} H 388`} stroke-width="1" opacity="0.4" />
-                <path d={`M 22 ${y - 2} m -6 0 a 6 6 0 1 0 12 0 a 6 6 0 1 0 -12 0`} />
-                <path d={`M 44 ${y - 2} H ${44 + [150, 190, 120, 170][i]!}`} stroke-width="3" opacity="0.55" />
-                {i === 1 ? (
-                  <path d={`M 366 ${y - 10} L 376 ${y + 6} H 356 Z`} class="text-ink" />
-                ) : (
-                  <path d={`M 360 ${y - 2} L 365 ${y + 3} L 374 ${y - 7}`} />
-                )}
-              </>
-            );
-          })}
+          {rings.map((d, i) => (
+            <path d={d} stroke-width="1.4" class="hive-breathe text-ink" style={`--i: ${-i * 0.5}`} opacity={(0.9 - i * 0.25).toFixed(2)} data-no-draw />
+          ))}
+          <path d={`M ${DIAL.x + DIAL.r + 10} ${DIAL.y} H 150`} stroke-width="1.2" opacity="0.75" />
+          <path d={`M ${DIAL.x + DIAL.r + 10} ${DIAL.y} H 150`} stroke-width="2" pathLength="100" class="line-pulse text-ink" data-no-draw />
+
+          {/* the caller, matched against the patient list */}
+          <path d="M 150 104 H 210 V 198 H 150 Z" class="text-ink" style="fill: var(--color-inset)" />
+          <path d="M 158 114 H 192" stroke-width="2.2" class="text-ink" />
+          {PATIENTS.map((y, i) => (
+            <>
+              {i === MATCH && <rect x="153" y={y - 6} width="54" height="12" fill="currentColor" stroke="none" class="hive-lit text-ink" data-no-draw />}
+              <circle cx="161" cy={y} r="3" stroke-width="1.1" class={i === MATCH ? 'text-ink' : ''} opacity={i === MATCH ? 1 : 0.6} />
+              <path d={`M 169 ${y} H ${[190, 184, 192, 180, 188][i]}`} stroke-width={i === MATCH ? 1.8 : 1} class={i === MATCH ? 'text-ink' : ''} opacity={i === MATCH ? 1 : 0.5} />
+            </>
+          ))}
+          <path d={`M 196 ${PATIENTS[MATCH]} l 2.5 2.5 l 5 -5`} stroke-width="1.4" class="text-ink" />
+
+          {/* routed three ways */}
+          {lanes.map((d, i) => (
+            <>
+              <path d={d} stroke-width="1.2" opacity="0.75" />
+              <path d={d} stroke-width="2" pathLength="100" class="line-pulse text-ink" style={`animation-delay: ${2.4 + i * 0.8}s`} data-no-draw />
+            </>
+          ))}
+
+          {/* 1 · the message taken, with the reason for the call */}
+          <path d="M 236 30 H 388 V 80 H 262 L 250 92 V 80 H 236 Z" class="text-ink" />
+          <path d="M 248 44 H 322" stroke-width="2.2" class="text-ink" />
+          <path d="M 248 56 H 374" stroke-width="1" opacity="0.6" />
+          <path d="M 248 67 H 344" stroke-width="1" opacity="0.6" />
+
+          {/* 2 · urgent: flagged, texted, and the practice team decides */}
+          <path d="M 250 136 L 264 162 H 236 Z" class="text-ink" style="fill: var(--color-inset)" />
+          <path d="M 250 145 V 153" stroke-width="1.6" class="text-ink" />
+          <circle cx="250" cy="157.5" r="1.1" fill="currentColor" stroke="none" class="text-ink" />
+          <path d="M 270 150 H 296" stroke-width="1.2" stroke-dasharray="3 4" opacity="0.8" data-no-draw />
+          <path d="M 298 132 h 18 a 3 3 0 0 1 3 3 v 30 a 3 3 0 0 1 -3 3 h -18 a 3 3 0 0 1 -3 -3 v -30 a 3 3 0 0 1 3 -3 Z" class="text-ink" />
+          <path d="M 301 142 h 12 v 7 h -8 l -3 3 Z" stroke-width="1" class="hive-breathe text-ink" data-no-draw />
+          <path d="M 304 162 H 310" stroke-width="1" opacity="0.6" />
+          <path d="M 324 150 H 334" stroke-width="1.2" stroke-dasharray="3 4" opacity="0.8" data-no-draw />
+          {[[350, 144], [368, 140], [386, 144]].map(([x, y], i) => (
+            <>
+              <circle cx={x} cy={y} r="5" class={i === 1 ? 'text-ink' : ''} />
+              <path d={`M ${x! - 8} ${y! + 18} C ${x! - 8} ${y! + 9}, ${x! + 8} ${y! + 9}, ${x! + 8} ${y! + 18}`} class={i === 1 ? 'text-ink' : ''} />
+            </>
+          ))}
+          <path d="M 340 170 H 392" stroke-width="1" opacity="0.5" />
+
+          {/* 3 · the command-centre log, timestamped for follow-up */}
+          <path d="M 236 206 H 388 V 286 H 236 Z" class="text-ink" />
+          {[220, 237, 254, 271].map((y, i) => (
+            <>
+              {i === 1 && <rect x="239" y={y - 7} width="146" height="14" fill="currentColor" stroke="none" class="hive-lit text-ink" style="--i: 6" data-no-draw />}
+              <circle cx="248" cy={y} r="5" stroke-width="1.1" data-no-draw />
+              <path d={`M 248 ${y - 3} V ${y} L 250.5 ${y + 1.5}`} stroke-width="1" data-no-draw />
+              <path d={`M 260 ${y} H ${260 + [86, 64, 98, 72][i]!}`} stroke-width={i === 1 ? 2 : 1.2} class={i === 1 ? 'text-ink' : ''} opacity={i === 1 ? 1 : 0.6} />
+              {i === 1 ? (
+                <path d={`M 376 ${y - 6} L 382 ${y + 5} H 370 Z`} stroke-width="1.2" class="text-ink" />
+              ) : (
+                <path d={`M 371 ${y} l 3 3 l 6 -6`} stroke-width="1.2" />
+              )}
+            </>
+          ))}
         </svg>
       )
     }
