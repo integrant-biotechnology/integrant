@@ -10,15 +10,14 @@
 //
 //   console        Secretary — call waveform, playhead, command-centre log
 //   first-opinion  report pages, numbered questions, cited sources, signature
-//   hive           de-identified case constellation, one path surfaced to a
-//                  point-of-care frame
+//   hive           the comb — a honeycomb of de-identified decisions, one run
+//                  of cells lit in sequence and carried out to a point-of-care
+//                  frame
 //   genesis        staged cascade, each stage closed by a review gate, ending
 //                  in a checklist
 //
 // Pulses and the playhead are CSS loops behind the motion gate; strokes draw
 // on via svg[data-draw]. Zero client JS.
-import { buildField } from '../../lib/neural-field';
-
 export type SchematicKind = 'console' | 'first-opinion' | 'hive' | 'genesis';
 
 interface Props {
@@ -36,34 +35,61 @@ const bars = Array.from({ length: 46 }, (_, i) => {
   return { x: 22 + i * 8, h: Math.max(4, Math.round(envelope * wobble * 52)) };
 });
 
-// --- hive: an organic field, scaled into the plate, with one surfaced path ---
-const field = buildField('organic', 307);
-const sx = 290 / field.width;
-const sy = 280 / field.height;
-const nodes = field.nodes.map((n) => ({ x: 10 + n.x * sx, y: 10 + n.y * sy, r: n.r }));
-const nodeIndex = new Map(field.nodes.map((n, i) => [n, i]));
-const edges = field.edges.map(([a, b]) => [nodes[nodeIndex.get(a)!]!, nodes[nodeIndex.get(b)!]!] as const);
-const targets = [
-  { x: 40, y: 180 },
-  { x: 110, y: 120 },
-  { x: 180, y: 170 },
-  { x: 250, y: 130 },
-];
-const chain: { x: number; y: number }[] = [];
-for (const t of targets) {
-  let best = nodes[0]!;
-  let bestD = Infinity;
-  for (const n of nodes) {
-    if (chain.includes(n)) continue;
-    const d = (n.x - t.x) ** 2 + (n.y - t.y) ** 2;
-    if (d < bestD) {
-      bestD = d;
-      best = n;
-    }
+// --- hive: the comb. A honeycomb of de-identified decisions; tone stands in
+// for relevance, rising towards one surfaced run of cells that leads out of
+// the comb to the point-of-care frame. Pointy-top hexes, odd-r offset rows.
+const HEX_R = 16;
+const HEX_W = Math.sqrt(3) * HEX_R;
+const ROW_H = 1.5 * HEX_R;
+const hexPoints = (cx: number, cy: number, r: number) =>
+  Array.from({ length: 6 }, (_, k) => {
+    const a = ((60 * k - 30) * Math.PI) / 180;
+    return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`;
+  }).join(' ');
+const hexPath = (cx: number, cy: number, r: number) => `M ${hexPoints(cx, cy, r).split(' ').join(' L ')} Z`;
+type Cell = { row: number; col: number; x: number; y: number };
+const cells: Cell[] = [];
+for (let row = 0; row * ROW_H <= 300; row++) {
+  for (let col = 0; ; col++) {
+    const x = 8 + (row % 2) * (HEX_W / 2) + col * HEX_W;
+    if (x > 300) break;
+    cells.push({ row, col, x, y: 6 + row * ROW_H });
   }
-  chain.push(best);
 }
-const surfaced = `M ${chain.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' L ')} L 318 150`;
+const cellAt = (row: number, col: number) => cells.find((c) => c.row === row && c.col === col);
+const neighbours = (c: Cell) => {
+  const odd = c.row % 2 === 1;
+  const d = odd
+    ? [[-1, 0], [-1, 1], [0, -1], [0, 1], [1, 0], [1, 1]]
+    : [[-1, -1], [-1, 0], [0, -1], [0, 1], [1, -1], [1, 0]];
+  return d.map(([dr, dc]) => cellAt(c.row + dr!, c.col + dc!)).filter((n): n is Cell => !!n);
+};
+// The surfaced run: an organic climb through adjacent cells, ending level
+// with the point-of-care frame. Steps are odd-r offset moves.
+const EXIT = { x: 318, y: 150 };
+const step = (c: Cell, dir: 'r' | 'ur' | 'dr') => {
+  const odd = c.row % 2 === 1;
+  const [dr, dc] = dir === 'r' ? [0, 1] : dir === 'ur' ? [-1, odd ? 1 : 0] : [1, odd ? 1 : 0];
+  return cellAt(c.row + dr, c.col + dc);
+};
+const run: Cell[] = [cellAt(9, 1) ?? cells[0]!];
+for (const dir of ['r', 'ur', 'ur', 'r', 'ur', 'r', 'r'] as const) {
+  const next = step(run[run.length - 1]!, dir);
+  if (next) run.push(next);
+}
+const runEnd = run[run.length - 1]!;
+// Tone: deterministic hash for texture, lifted near the surfaced run
+const tone = (c: Cell) => {
+  const hash = (Math.sin(c.row * 12.9898 + c.col * 78.233) * 43758.5453) % 1;
+  const near = Math.min(...run.map((r) => Math.hypot(r.x - c.x, r.y - c.y)));
+  const lift = Math.max(0, 1 - near / 90);
+  return Math.min(0.3, Math.abs(hash) * 0.12 + lift * 0.2);
+};
+const comb = cells
+  .filter((c) => !run.includes(c))
+  .map((c, i) => ({ ...c, tone: tone(c), capped: Math.abs(Math.sin(c.row * 3.1 + c.col * 1.7)) > 0.86, breathe: i % 9 === 4 }));
+const runPath = `M ${run.map((c) => `${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(' L ')}`;
+const flight = `M ${runEnd.x.toFixed(1)} ${runEnd.y.toFixed(1)} C ${(runEnd.x + 30).toFixed(1)} ${(runEnd.y - 46).toFixed(1)}, ${EXIT.x - 34} ${EXIT.y - 46}, ${EXIT.x} ${EXIT.y}`;
 
 // --- genesis: five stages stepping down, each closed by a gate tick ---
 const stages = Array.from({ length: 5 }, (_, i) => ({
@@ -158,27 +184,56 @@ const STAGE_H = 34;
     {
       kind === 'hive' && (
         <svg viewBox="0 0 400 300" class="h-auto w-full text-ink-2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false" data-draw>
-          {/* the de-identified field: static, quiet */}
-          <g opacity="0.4" data-no-draw>
-            {edges.map(([a, b]) => (
-              <line x1={a.x.toFixed(1)} y1={a.y.toFixed(1)} x2={b.x.toFixed(1)} y2={b.y.toFixed(1)} stroke-width="0.8" data-no-draw />
-            ))}
-            {nodes.map((n) => (
-              <circle cx={n.x.toFixed(1)} cy={n.y.toFixed(1)} r={Math.max(1.6, n.r * 0.7).toFixed(1)} fill="currentColor" stroke="none" data-no-draw />
+          <defs>
+            {/* the comb dissolves at its edges; luminance mask, not a colour */}
+            <radialGradient id="hive-fade" cx="0.45" cy="0.52" r="0.5">
+              <stop offset="0.3" stop-color="#fff" />
+              <stop offset="0.62" stop-color="#fff" stop-opacity="0.5" />
+              <stop offset="0.88" stop-color="#000" />
+            </radialGradient>
+            <mask id="hive-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="400" height="300">
+              <rect width="310" height="300" fill="url(#hive-fade)" />
+            </mask>
+          </defs>
+
+          {/* the comb: every cell a de-identified decision, tone for relevance */}
+          <g mask="url(#hive-mask)">
+            {comb.map((c) => (
+              <>
+                <polygon points={hexPoints(c.x, c.y, HEX_R - 1.2)} fill="currentColor" fill-opacity={c.tone.toFixed(3)} stroke-width="0.8" stroke-opacity="0.45" class={c.breathe ? 'hive-breathe' : undefined} style={c.breathe ? `--i: ${(c.row + c.col) % 7}` : undefined} />
+                {c.capped && <polygon points={hexPoints(c.x, c.y, HEX_R * 0.52)} stroke-width="0.8" stroke-opacity="0.5" />}
+              </>
             ))}
           </g>
-          {/* one path surfaced to the point of care */}
-          <path d={surfaced} stroke-width="2" class="text-ink" />
-          <path d={surfaced} stroke-width="2" pathLength="100" class="line-pulse text-ink" data-no-draw />
-          {chain.map((p) => (
-            <circle cx={p.x.toFixed(1)} cy={p.y.toFixed(1)} r="4.5" fill="currentColor" stroke="none" class="text-ink" data-no-draw />
+
+          {/* the surfaced run: cells lit in sequence, out towards the consult */}
+          {run.map((c, i) => (
+            <>
+              <path d={hexPath(c.x, c.y, HEX_R - 1.2)} stroke-width="1.6" class="text-ink" />
+              <polygon points={hexPoints(c.x, c.y, HEX_R * 0.56)} fill="currentColor" stroke="none" class="hive-lit text-ink" style={`--i: ${i}`} />
+            </>
           ))}
-          {/* point-of-care frame: registration corners + surfaced references */}
-          <path d="M 318 96 V 84 H 330 M 376 84 H 388 V 96 M 388 204 V 216 H 376 M 330 216 H 318 V 204" class="text-ink" />
-          <path d="M 332 112 H 374" stroke-width="3" opacity="0.7" />
-          <path d="M 332 142 H 374" />
-          <path d="M 332 160 H 366" opacity="0.6" />
-          <path d="M 332 188 H 370" />
+          <path d={runPath} stroke-width="1" stroke-dasharray="2 4" class="text-ink" opacity="0.7" data-no-draw />
+          {/* the selected cell: a registration halo around where the run leaves */}
+          <polygon points={hexPoints(runEnd.x, runEnd.y, HEX_R + 7)} stroke-width="1" stroke-dasharray="3 4" class="text-ink" opacity="0.8" />
+
+          {/* out of the comb to the point of care */}
+          <path d={flight} stroke-width="1.5" class="text-ink" />
+          <path d={flight} stroke-width="2" pathLength="100" class="line-pulse text-ink" data-no-draw />
+          <circle cx={EXIT.x} cy={EXIT.y} r="3.5" fill="currentColor" stroke="none" class="text-ink" data-no-draw />
+
+          {/* point-of-care frame: registration corners, three surfaced references */}
+          <path d="M 318 84 V 72 H 330 M 376 72 H 388 V 84 M 388 216 V 228 H 376 M 330 228 H 318 V 216" class="text-ink" />
+          {[0, 1, 2].map((i) => {
+            const y = 104 + i * 40;
+            return (
+              <>
+                <path d={hexPath(338, y, 7)} stroke-width="1.2" class="text-ink" />
+                <path d={`M 352 ${y - 4} H ${[378, 372, 376][i]}`} stroke-width="2" opacity="0.75" />
+                <path d={`M 352 ${y + 5} H ${[368, 362, 370][i]}`} opacity="0.45" />
+              </>
+            );
+          })}
         </svg>
       )
     }
