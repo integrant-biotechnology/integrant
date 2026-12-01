@@ -1,0 +1,192 @@
+---
+// The Wassup architecture as an exploded elevation: three plates stacked in
+// isometric projection, read from the top down. Products are raised modules in
+// a dashed envelope, each carrying its own pictogram on its top face. The shared foundation is
+// two rows of service tiles with a bus channel between them. Governance is
+// the base plate, signed, with corner posts rising through every layer.
+//
+// It claims nothing the data does not say. Every product drops onto the one
+// shared bus, never into a particular service, because there is no
+// product-to-service mapping to draw. Governance sits under all of it.
+//
+// Decorative and aria-hidden: the cells below it carry the names, links and
+// status. Geometry only, with no SVG text. Occluding fills use the box's own
+// surface token (bg-base), set as a style so it resolves in both themes.
+// Faces are painted back to front. Only the outlines, drops and bus are
+// drawn on; tiles, dashed posts and projected icons are data-no-draw, which
+// keeps the draw-on near 30 strokes.
+interface Props {
+  products: { icon: string[]; status: string }[];
+  foundation: { icon: string[] }[];
+  governance: string[];
+  class?: string;
+}
+
+const { products, foundation, governance, class: className = '' } = Astro.props;
+
+// Isometric projection: world x runs down-right, y runs down-left, z is up.
+const S = 40;
+const C = Math.cos(Math.PI / 6);
+const O = { x: 0, y: 0 };
+const P = (x: number, y: number, z: number) => ({
+  x: +(O.x + (x - y) * C * S).toFixed(2),
+  y: +(O.y + (x + y) * 0.5 * S - z * S).toFixed(2),
+});
+const poly = (pts: { x: number; y: number }[]) => `M ${pts.map((p) => `${p.x} ${p.y}`).join(' L ')} Z`;
+
+// A box's three visible faces: top, the x-max (right) side, the y-max (left) side.
+const box = (x: number, y: number, z: number, w: number, d: number, h: number) => ({
+  top: poly([P(x, y, z + h), P(x + w, y, z + h), P(x + w, y + d, z + h), P(x, y + d, z + h)]),
+  right: poly([P(x + w, y, z + h), P(x + w, y + d, z + h), P(x + w, y + d, z), P(x + w, y, z)]),
+  left: poly([P(x, y + d, z + h), P(x + w, y + d, z + h), P(x + w, y + d, z), P(x, y + d, z)]),
+});
+
+// A 52-unit pictogram projected onto a top face at height z.
+const onTop = (x: number, y: number, z: number, size: number) => {
+  const k = size / 52;
+  const o = P(x, y, z);
+  return `matrix(${(C * S * k).toFixed(4)} ${(0.5 * S * k).toFixed(4)} ${(-C * S * k).toFixed(4)} ${(0.5 * S * k).toFixed(4)} ${o.x} ${o.y})`;
+};
+
+const W = 10;
+const D = 5;
+const Z_GOV = 0;
+const Z_FND = 2.7;
+const Z_PRD = 5.6;
+const T = 0.28;
+
+const govPlate = box(0, 0, Z_GOV - 0.4, W, D, 0.4);
+const fndPlate = box(0, 0, Z_FND - T, W, D, T);
+
+// Foundation: two rows of tiles, the bus channel along y = 2.5 between them.
+const COLS_F = Math.ceil(foundation.length / 2);
+const TILE_W = (W - 0.4 - (COLS_F - 1) * 0.3) / COLS_F;
+const tiles = foundation.map((f, i) => {
+  const col = i % COLS_F;
+  const row = Math.floor(i / COLS_F);
+  const x = 0.2 + col * (TILE_W + 0.3);
+  const y = row === 0 ? 0.3 : 2.7;
+  return { ...box(x, y, Z_FND, TILE_W, 2, 0.12), icon: f.icon, t: onTop(x + (TILE_W - 1.2) / 2, y + 0.4, Z_FND + 0.12, 1.2), i };
+});
+const bus = `M ${P(0.25, 2.5, Z_FND).x} ${P(0.25, 2.5, Z_FND).y} L ${P(W - 0.25, 2.5, Z_FND).x} ${P(W - 0.25, 2.5, Z_FND).y}`;
+
+// Products: raised modules along x, each centred over the bus channel.
+const BLK_W = 1.5;
+const GAP = (W - 0.5 * 2 - products.length * BLK_W) / (products.length - 1);
+const blocks = products.map((p, i) => {
+  const x = 0.5 + i * (BLK_W + GAP);
+  const cx = x + BLK_W / 2;
+  const top = P(cx, 2.5, Z_PRD);
+  const land = P(cx, 2.5, Z_FND);
+  return {
+    ...box(x, 1, Z_PRD, BLK_W, 3, 0.7),
+    icon: p.icon,
+    t: onTop(x + 0.15, 1.9, Z_PRD + 0.7, 1.2),
+    live: p.status === 'In use',
+    dot: P(cx, 3.55, Z_PRD + 0.7),
+    drop: `M ${top.x} ${top.y} L ${land.x} ${land.y}`,
+    land,
+    i,
+  };
+});
+
+// Corner posts from governance up to the products plate, split at each plate.
+const corners = [[0, 0], [W, 0], [0, D], [W, D]] as const;
+const posts = (z0: number, z1: number) =>
+  corners.map(([x, y]) => {
+    const a = P(x, y, z0);
+    const b = P(x, y, z1);
+    return `M ${a.x} ${a.y} L ${b.x} ${b.y}`;
+  });
+const postsLow = posts(Z_GOV, Z_FND - T);
+const postsHigh = posts(Z_FND, Z_PRD);
+// The products layer is an envelope, not a plate: a dashed frame at module
+// height, so every drop to the bus stays in view.
+const envelope = poly([P(0, 0, Z_PRD), P(W, 0, Z_PRD), P(W, D, Z_PRD), P(0, D, Z_PRD)]);
+
+// The governance boundary, inset on the base plate's top, and its signature.
+const boundary = poly([P(0.35, 0.35, Z_GOV), P(W - 0.35, 0.35, Z_GOV), P(W - 0.35, D - 0.35, Z_GOV), P(0.35, D - 0.35, Z_GOV)]);
+const govSign = onTop(W - 2.6, D - 2.4, Z_GOV, 1.9);
+
+// Fit the viewBox to the drawing.
+const extremes = [P(0, D, Z_GOV - 0.4), P(W, 0, Z_GOV - 0.4), P(0, 0, Z_PRD + 0.7), P(W, D, Z_GOV - 0.4), P(W, 0, Z_PRD + 0.7), P(0, D, Z_PRD + 0.7)];
+const PAD = 12;
+const minX = Math.min(...extremes.map((p) => p.x)) - PAD;
+const maxX = Math.max(...extremes.map((p) => p.x)) + PAD;
+const minY = Math.min(...extremes.map((p) => p.y)) - PAD;
+const maxY = Math.max(...extremes.map((p) => p.y)) + PAD;
+const viewBox = `${minX.toFixed(1)} ${minY.toFixed(1)} ${(maxX - minX).toFixed(1)} ${(maxY - minY).toFixed(1)}`;
+
+const fillBase = 'fill: var(--color-base)';
+---
+
+<svg
+  viewBox={viewBox}
+  class:list={['h-auto w-full text-ink-2', className]}
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.6"
+  stroke-linejoin="round"
+  stroke-linecap="round"
+  focusable="false"
+  aria-hidden="true"
+  data-draw
+>
+  {/* governance: the base plate, its boundary and signature */}
+  <path d={govPlate.left} style={fillBase} class="text-ink" />
+  <path d={govPlate.left} fill="currentColor" stroke="none" opacity="0.1" data-no-draw />
+  <path d={govPlate.right} style={fillBase} class="text-ink" />
+  <path d={govPlate.right} fill="currentColor" stroke="none" opacity="0.2" data-no-draw />
+  <path d={govPlate.top} style={fillBase} class="text-ink" />
+  <path d={boundary} stroke-width="1" stroke-dasharray="4 5" opacity="0.6" data-no-draw />
+  <g transform={govSign}>
+    {governance.map((d) => <path d={d} vector-effect="non-scaling-stroke" stroke-width="1.6" class="text-ink" data-no-draw />)}
+  </g>
+  {postsLow.map((d) => <path d={d} stroke-width="1" stroke-dasharray="3 5" opacity="0.7" data-no-draw />)}
+
+  {/* shared foundation: plate, tiles with their glyphs, the bus channel */}
+  <path d={fndPlate.left} style={fillBase} class="text-ink" />
+  <path d={fndPlate.left} fill="currentColor" stroke="none" opacity="0.1" data-no-draw />
+  <path d={fndPlate.right} style={fillBase} class="text-ink" />
+  <path d={fndPlate.right} fill="currentColor" stroke="none" opacity="0.2" data-no-draw />
+  <path d={fndPlate.top} style={fillBase} class="text-ink" />
+  {tiles.map((t) => (
+    <>
+      <path d={t.top} style={fillBase} stroke-width="1" data-no-draw />
+      <path d={t.top} fill="currentColor" stroke="none" class="hive-lit text-ink" style={`--i: ${t.i * 2}; fill-opacity: 0.14`} data-no-draw />
+      <path d={t.right} fill="currentColor" stroke-width="1" fill-opacity="0.2" data-no-draw />
+      <path d={t.left} fill="currentColor" stroke-width="1" fill-opacity="0.1" data-no-draw />
+      <g transform={t.t} opacity="0.85">
+        {t.icon.map((d) => <path d={d} vector-effect="non-scaling-stroke" stroke-width="1.1" data-no-draw />)}
+      </g>
+    </>
+  ))}
+  <path d={bus} stroke-width="2" class="text-ink" />
+  <path d={bus} stroke-width="2.6" pathLength="100" class="line-pulse text-ink" data-no-draw />
+  {postsHigh.map((d) => <path d={d} stroke-width="1" stroke-dasharray="3 5" opacity="0.7" data-no-draw />)}
+
+  {/* every product drops onto the one shared bus */}
+  {blocks.map((b) => (
+    <>
+      <path d={b.drop} stroke-width="1.4" />
+      <path d={b.drop} stroke-width="2.4" pathLength="100" class="line-pulse text-ink" style={`animation-delay: ${1.2 + b.i * 0.6}s`} data-no-draw />
+      <circle cx={b.land.x} cy={b.land.y} r="4" fill="currentColor" stroke="none" class="text-platinum" data-no-draw />
+    </>
+  ))}
+
+  {/* products: the envelope, then the modules front to back */}
+  <path d={envelope} stroke-width="1" stroke-dasharray="4 5" opacity="0.7" data-no-draw />
+  {blocks.map((b) => (
+    <>
+      <path d={b.left} style={fillBase} class="text-ink" />
+      <path d={b.left} fill="currentColor" stroke="none" opacity={b.live ? 0.22 : 0.1} data-no-draw />
+      <path d={b.right} style={fillBase} class="text-ink" />
+      <path d={b.right} fill="currentColor" stroke="none" opacity={b.live ? 0.34 : 0.2} data-no-draw />
+      <path d={b.top} style={fillBase} class="text-ink" />
+      <g transform={b.t}>
+        {b.icon.map((d) => <path d={d} vector-effect="non-scaling-stroke" stroke-width="1.5" class="text-ink" data-no-draw />)}
+      </g>
+      {b.live && <circle cx={b.dot.x} cy={b.dot.y} r="4" fill="currentColor" stroke="none" class="hive-breathe text-ink" data-no-draw />}
+    </>
+  ))}
+</svg>
