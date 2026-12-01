@@ -13,8 +13,8 @@
 //   hive           the comb — a honeycomb of de-identified decisions, one run
 //                  of cells lit in sequence and carried out to a point-of-care
 //                  frame
-//   genesis        staged cascade, each stage closed by a review gate, ending
-//                  in a checklist
+//   genesis        the refinery — graded evidence, strands of reasoning held or
+//                  cleared at five review gates, converging into one package
 //
 // Pulses and the playhead are CSS loops behind the motion gate; strokes draw
 // on via svg[data-draw]. Zero client JS.
@@ -91,14 +91,51 @@ const comb = cells
 const runPath = `M ${run.map((c) => `${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(' L ')}`;
 const flight = `M ${runEnd.x.toFixed(1)} ${runEnd.y.toFixed(1)} C ${(runEnd.x + 30).toFixed(1)} ${(runEnd.y - 46).toFixed(1)}, ${EXIT.x - 34} ${EXIT.y - 46}, ${EXIT.x} ${EXIT.y}`;
 
-// --- genesis: five stages stepping down, each closed by a gate tick ---
-const stages = Array.from({ length: 5 }, (_, i) => ({
-  x: 20 + i * 26,
-  y: 22 + i * 52,
-  grades: [0.9 - i * 0.08, 0.62 + (i % 2) * 0.18, 0.4 + ((i + 1) % 3) * 0.12],
-}));
-const STAGE_W = 130;
-const STAGE_H = 34;
+// --- genesis: the refinery. A field of evidence on the left, graded by
+// strength (size and tone). Strands of reasoning leave it and pass through
+// five review gates that narrow like a lens; a strand that fails a gate is
+// held there (open ring), and the few that clear every gate converge into
+// one organised evidence package. Deterministic — no Math.random at build.
+const G_FOCUS = { x: 300, y: 150 };
+const GATE_X = [112, 150, 188, 226, 264];
+const gateSpan = (i: number) => 112 - i * 19; // half-height, narrowing
+const hash = (n: number) => Math.abs((Math.sin(n * 91.345 + 7.13) * 47453.53) % 1);
+const evidence = Array.from({ length: 64 }, (_, i) => {
+  const y = 26 + ((i * 37) % 64) * (248 / 63);
+  const x = 16 + hash(i) * 62;
+  const grade = hash(i + 101);
+  return { x, y, r: 1.1 + grade * 2.6, o: 0.25 + grade * 0.6, grade };
+});
+// Fourteen strands from evenly spread sources; null = clears every gate.
+const FAILS: (number | null)[] = [1, null, 0, 2, 3, null, 1, 0, null, 4, 2, null, 3, 0];
+const sources = FAILS.map((_, k) => {
+  const band = evidence.filter((e) => Math.abs(e.y - (40 + k * 17)) < 12);
+  return band.sort((m, n) => n.grade - m.grade)[0] ?? evidence[k]!;
+});
+const strandY = (y0: number, i: number) => {
+  const t = (i + 1) / (GATE_X.length + 1);
+  return G_FOCUS.y + (y0 - G_FOCUS.y) * Math.pow(1 - t, 1.25);
+};
+const curve = (pts: { x: number; y: number }[]) =>
+  pts.reduce((d, q, i) => {
+    if (i === 0) return `M ${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
+    const p = pts[i - 1]!;
+    const dx = (q.x - p.x) / 2;
+    return `${d} C ${(p.x + dx).toFixed(1)} ${p.y.toFixed(1)}, ${(q.x - dx).toFixed(1)} ${q.y.toFixed(1)}, ${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
+  }, '');
+const strands = FAILS.map((fail, k) => {
+  const src = sources[k]!;
+  const stop = fail ?? GATE_X.length;
+  const pts = [{ x: src.x, y: src.y }];
+  for (let i = 0; i < stop; i++) pts.push({ x: GATE_X[i]!, y: strandY(src.y, i) });
+  const held = fail === null ? null : { x: GATE_X[fail]!, y: strandY(src.y, fail) };
+  if (fail === null) pts.push(G_FOCUS);
+  else pts.push(held!);
+  return { d: curve(pts), held, src, clears: fail === null, k };
+});
+const lens = `M 96 ${G_FOCUS.y - 124} C 200 ${G_FOCUS.y - 118}, 250 ${G_FOCUS.y - 30}, ${G_FOCUS.x} ${G_FOCUS.y - 6}`;
+const lensLow = `M 96 ${G_FOCUS.y + 124} C 200 ${G_FOCUS.y + 118}, 250 ${G_FOCUS.y + 30}, ${G_FOCUS.x} ${G_FOCUS.y + 6}`;
+
 ---
 
 <figure class:list={['relative flex flex-col overflow-hidden border border-hairline bg-inset', className]}>
@@ -241,35 +278,59 @@ const STAGE_H = 34;
     {
       kind === 'genesis' && (
         <svg viewBox="0 0 400 300" class="h-auto w-full text-ink-2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false" data-draw>
-          {stages.map((s, i) => (
+          {/* the evidence field: size and tone are strength of evidence */}
+          <g data-no-draw>
+            {evidence.map((e, i) => (
+              <circle cx={e.x.toFixed(1)} cy={e.y.toFixed(1)} r={e.r.toFixed(1)} fill="currentColor" stroke="none" fill-opacity={e.o.toFixed(2)} class={i % 7 === 3 ? 'hive-breathe' : undefined} style={i % 7 === 3 ? `--i: ${i % 5}` : undefined} data-no-draw />
+            ))}
+          </g>
+
+          {/* the lens the gates form, narrowing towards the package */}
+          <path d={lens} stroke-width="1" opacity="0.35" />
+          <path d={lensLow} stroke-width="1" opacity="0.35" />
+
+          {/* five review gates: a membrane each, closed by a tick */}
+          {GATE_X.map((x, i) => (
             <>
-              <path d={`M ${s.x} ${s.y} H ${s.x + STAGE_W} V ${s.y + STAGE_H} H ${s.x} Z`} />
-              {/* evidence graded by strength */}
-              {s.grades.map((g, j) => (
-                <path d={`M ${s.x + 12} ${s.y + 10 + j * 7} H ${(s.x + 12 + g * 96).toFixed(1)}`} stroke-width="2" opacity={(0.85 - j * 0.2).toFixed(2)} />
-              ))}
-              {/* review gate closing the stage */}
-              <path d={`M ${s.x + STAGE_W + 16} ${s.y + STAGE_H / 2} m -9 0 a 9 9 0 1 0 18 0 a 9 9 0 1 0 -18 0`} class="text-ink" />
-              <path d={`M ${s.x + STAGE_W + 12} ${s.y + STAGE_H / 2} L ${s.x + STAGE_W + 15} ${s.y + STAGE_H / 2 + 3} L ${s.x + STAGE_W + 21} ${s.y + STAGE_H / 2 - 3}`} class="text-ink" />
-              {/* hand-off to the next stage */}
-              {i < stages.length - 1 && (
-                <path d={`M ${s.x + 24} ${s.y + STAGE_H} V ${s.y + 52}`} stroke-width="1" opacity="0.6" />
-              )}
+              <path d={`M ${x} ${G_FOCUS.y - gateSpan(i)} V ${G_FOCUS.y + gateSpan(i)}`} stroke-width="1" stroke-dasharray="2 5" opacity="0.6" data-no-draw />
+              <circle cx={x} cy={G_FOCUS.y - gateSpan(i) - 12} r="7" stroke-width="1.2" class="text-ink" />
+              <path d={`M ${x - 3} ${G_FOCUS.y - gateSpan(i) - 12} L ${x - 1} ${G_FOCUS.y - gateSpan(i) - 9.5} L ${x + 3.5} ${G_FOCUS.y - gateSpan(i) - 15}`} stroke-width="1.4" class="text-ink" />
+              <circle cx={x} cy={G_FOCUS.y - gateSpan(i) - 12} r="7" fill="currentColor" stroke="none" class="hive-lit text-ink" style={`--i: ${i}`} data-no-draw />
             </>
           ))}
-          {/* the human-review checklist the cascade ends in */}
-          <path d={`M ${stages[4]!.x + STAGE_W + 25} ${stages[4]!.y + STAGE_H / 2} H 300`} stroke-width="1" />
-          <path d="M 300 176 H 388 V 290 H 300 Z" class="text-ink" />
-          {[0, 1, 2].map((i) => {
-            const y = 198 + i * 30;
+
+          {/* strands of reasoning: held where they fail, carried where they clear */}
+          {strands.map((st) => (
+            <path d={st.d} stroke-width={st.clears ? 1.6 : 1} class={st.clears ? 'text-ink' : undefined} opacity={st.clears ? 1 : 0.55} />
+          ))}
+          {strands.filter((st) => st.clears).map((st, i) => (
+            <path d={st.d} stroke-width="2" pathLength="100" class="line-pulse text-ink" style={`animation-delay: ${1.8 + i * 0.9}s`} data-no-draw />
+          ))}
+          {strands.filter((st) => st.held).map((st) => (
+            <circle cx={st.held!.x.toFixed(1)} cy={st.held!.y.toFixed(1)} r="3" stroke-width="1.2" style="fill: var(--color-inset)" data-no-draw />
+          ))}
+          {strands.filter((st) => st.clears).map((st) => (
+            <circle cx={st.src.x.toFixed(1)} cy={st.src.y.toFixed(1)} r="3.6" fill="currentColor" stroke="none" class="text-ink" data-no-draw />
+          ))}
+          <circle cx={G_FOCUS.x} cy={G_FOCUS.y} r="4" fill="currentColor" stroke="none" class="text-ink" data-no-draw />
+
+          {/* the organised evidence package: stacked sheets, a checklist, a seal */}
+          <path d="M 330 96 H 388 V 214 H 330 Z" stroke-width="1" opacity="0.4" />
+          <path d="M 324 102 H 382 V 220 H 324 Z" stroke-width="1" opacity="0.65" />
+          <path d="M 318 108 H 376 V 226 H 318 Z" class="text-ink" />
+          <path d={`M ${G_FOCUS.x + 4} ${G_FOCUS.y} H 318`} class="text-ink" />
+          {[0, 1, 2, 3].map((i) => {
+            const y = 128 + i * 20;
             return (
               <>
-                <path d={`M 312 ${y - 6} H 324 V ${y + 6} H 312 Z`} />
-                <path d={`M 314 ${y} L 317 ${y + 3} L 323 ${y - 3}`} class="text-ink" />
-                <path d={`M 334 ${y} H ${[376, 366, 372][i]}`} opacity="0.6" />
+                <path d={`M 327 ${y - 4} H 335 V ${y + 4} H 327 Z`} stroke-width="1.2" />
+                <path d={`M 328.5 ${y} L 330.5 ${y + 2} L 334 ${y - 2.5}`} stroke-width="1.2" class="text-ink" />
+                <path d={`M 341 ${y} H ${[368, 360, 366, 356][i]}`} opacity="0.6" />
               </>
             );
           })}
+          <path d="M 366 212 m -7 0 a 7 7 0 1 0 14 0 a 7 7 0 1 0 -14 0" class="text-ink" />
+          <path d="M 366 212 m -3.5 0 a 3.5 3.5 0 1 0 7 0 a 3.5 3.5 0 1 0 -7 0" stroke-width="1" opacity="0.7" />
         </svg>
       )
     }
