@@ -1223,6 +1223,28 @@
     from { transform: translateX(0); }
     to { transform: translateX(360px); }
   }
+  /* Hive comb: the surfaced run lights cell by cell towards the consult,
+     and a few cells in the comb breathe. Keyframes start and end on the
+     resting state, so the motion kill switch leaves the drawing at rest. */
+  .hive-lit {
+    opacity: 0.16;
+    animation: hive-lit 5.6s var(--ease-precise) infinite;
+    animation-delay: calc(var(--i, 0) * 260ms);
+  }
+  @keyframes hive-lit {
+    0%, 100% { opacity: 0.16; }
+    12% { opacity: 1; }
+    42% { opacity: 0.16; }
+  }
+  .hive-breathe {
+    animation: hive-breathe 7s ease-in-out infinite;
+    animation-delay: calc(var(--i, 0) * -1s);
+  }
+  @keyframes hive-breathe {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+
   html[data-motion='off'] .line-pulse,
   html[data-motion='off'] .playhead {
     visibility: hidden;
