@@ -9,6 +9,12 @@
 // caption below the drawing is the product's own role · status strings.
 //
 //   console        Secretary — call waveform, playhead, command-centre log
+//   doc            the scribe — the consultation's voice runs through a
+//                  transcription head and fans out into the sections of a
+//                  structured note: context retrieved into the history,
+//                  procedure codes chipped beside the procedure, and a draft
+//                  mark and an empty signature line that only the clinician
+//                  can close
 //   first-opinion  the brief — a tabbed record bundle, marked excerpts carried by
 //                  citation threads through audit checks to the questions they
 //                  answer, closing on the author's signature and seal
@@ -20,7 +26,7 @@
 //
 // Pulses and the playhead are CSS loops behind the motion gate; strokes draw
 // on via svg[data-draw]. Zero client JS.
-export type SchematicKind = 'console' | 'first-opinion' | 'hive' | 'genesis';
+export type SchematicKind = 'console' | 'doc' | 'first-opinion' | 'hive' | 'genesis';
 
 interface Props {
   kind: SchematicKind;
@@ -36,6 +42,24 @@ const bars = Array.from({ length: 46 }, (_, i) => {
   const wobble = (Math.sin(i * 1.7) + Math.sin(i * 0.63 + 1) + 2) / 4;
   return { x: 22 + i * 8, h: Math.max(4, Math.round(envelope * wobble * 52)) };
 });
+
+// --- doc: the scribe. Speech enters on the left as a waveform that thins as
+// it is consumed by the transcription head; four threads leave the head and
+// land as the sections of a structured note, whose lines write themselves in.
+// The note carries a draft hatch and an unsigned line with the pen waiting:
+// it stays a draft until the clinician signs.
+const voice = Array.from({ length: 22 }, (_, i) => {
+  const t = i / 21;
+  const wobble = (Math.sin(i * 1.9) + Math.sin(i * 0.71 + 2) + 2) / 4;
+  return { x: 52 + i * 4, h: Math.max(3, Math.round((0.35 + wobble * 0.65) * (1 - t * 0.78) * 50)) };
+});
+const HEAD = { x: 160, y: 150 };
+const SECTIONS = [48, 98, 148, 198];
+const HEADINGS = [104, 84, 70, 96];
+const BODY = [[136, 112], [128, 140], [116, 132], [140, 104]];
+const fan = SECTIONS.map(
+  (y) => `M ${HEAD.x} ${HEAD.y} C ${HEAD.x + 28} ${HEAD.y}, ${HEAD.x + 30} ${y}, 216 ${y}`,
+);
 
 // --- first-opinion: the brief. The clinical record bundle fans out on the
 // left, index-tabbed, with excerpts marked. Each marked excerpt is carried by
@@ -198,6 +222,78 @@ const lensLow = `M 96 ${G_FOCUS.y + 124} C 200 ${G_FOCUS.y + 118}, 250 ${G_FOCUS
               </>
             );
           })}
+        </svg>
+      )
+    }
+
+    {
+      kind === 'doc' && (
+        <svg viewBox="0 0 400 300" class="h-auto w-full text-ink-2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false" data-draw>
+          {/* the voice: microphone, waveform thinning into the head */}
+          <path d="M 16 134 a 10 10 0 0 1 20 0 v 14 a 10 10 0 0 1 -20 0 Z" class="text-ink" />
+          {[134, 141, 148].map((y) => <path d={`M 20 ${y} H 32`} stroke-width="1" opacity="0.6" />)}
+          <path d="M 10 146 C 10 168, 42 168, 42 146 M 26 166 V 178 M 16 178 H 36" />
+          {voice.map((b, i) => (
+            <line x1={b.x} x2={b.x} y1={HEAD.y - b.h / 2} y2={HEAD.y + b.h / 2} stroke-width="2" opacity="0.75" class="hive-breathe" style={`--i: ${i % 7}`} data-no-draw />
+          ))}
+          <path d={`M 44 ${HEAD.y} H ${HEAD.x - 8}`} stroke-width="2" pathLength="100" class="line-pulse text-ink" data-no-draw />
+
+          {/* context retrieved from the record, threaded into the history */}
+          <path d="M 26 22 H 96 V 58 H 26 Z" stroke-width="1" opacity="0.45" />
+          <path d="M 20 28 H 90 V 64 H 20 Z" class="text-ink" style="fill: var(--color-inset)" />
+          {[38, 46, 54].map((y, i) => <path d={`M 28 ${y} H ${[70, 82, 62][i]}`} stroke-width="1" opacity="0.55" />)}
+          <circle cx="80" cy="50" r="5" stroke-width="1.2" class="text-ink" />
+          <path d="M 84 54 L 88 58" stroke-width="1.4" class="text-ink" />
+          <path d={`M 90 46 C 140 46, 170 ${SECTIONS[0]}, 214 ${SECTIONS[0]}`} stroke-width="1.2" stroke-dasharray="3 4" opacity="0.8" data-no-draw />
+
+          {/* the transcription head */}
+          <path d={`M ${HEAD.x - 8} 96 H ${HEAD.x} V 204 H ${HEAD.x - 8} Z`} class="text-ink" style="fill: var(--color-inset)" />
+          {[110, 126, 142, 158, 174, 190].map((y) => <path d={`M ${HEAD.x + 2} ${y} H ${HEAD.x + 6}`} stroke-width="1" opacity="0.5" />)}
+
+          {/* four threads out to the note's sections */}
+          {fan.map((d, i) => (
+            <>
+              <path d={d} stroke-width="1.2" opacity="0.75" />
+              <path d={d} stroke-width="2" pathLength="100" class="line-pulse text-ink" style={`animation-delay: ${2.4 + i * 0.7}s`} data-no-draw />
+            </>
+          ))}
+
+          {/* the note: title, draft hatch, sections writing in */}
+          <path d="M 206 14 H 388 V 286 H 206 Z" class="text-ink" />
+          <path d="M 222 28 H 300" stroke-width="2.4" class="text-ink" />
+          <path d="M 336 21 H 378 V 35 H 336 Z" stroke-width="1" stroke-dasharray="2 2.5" class="text-ink" data-no-draw />
+          {[0, 1, 2, 3].map((k) => <path d={`M ${342 + k * 9} 33 L ${348 + k * 9} 23`} stroke-width="1" opacity="0.7" />)}
+          {SECTIONS.map((y, i) => (
+            <>
+              <path d={`M 216 ${y - 5} h 10 v 10 h -10 Z`} stroke-width="1.2" class="text-ink" style="fill: var(--color-inset)" />
+              <rect x="216" y={y - 5} width="10" height="10" fill="currentColor" stroke="none" class="hive-lit text-ink" style={`--i: ${i * 3}`} data-no-draw />
+              <path d={`M 236 ${y} H ${236 + HEADINGS[i]!}`} stroke-width="2.2" class="text-ink" />
+              {BODY[i]!.map((w, j) => (
+                <path d={`M 236 ${y + 13 + j * 11} H 372`} stroke-width="1" opacity="0.16" data-no-draw />
+              ))}
+              {BODY[i]!.map((w, j) => (
+                <path d={`M 236 ${y + 13 + j * 11} H ${236 + w}`} stroke-width="1" opacity="0.6" pathLength="100" class="doc-write" style={`--i: ${i * 2 + j}`} data-no-draw />
+              ))}
+            </>
+          ))}
+          {/* procedure codes, chipped beside the procedure heading */}
+          {[330, 356].map((x) => (
+            <>
+              <rect x={x} y={SECTIONS[2]! - 7} width="22" height="14" rx="3" stroke-width="1.2" class="text-ink" />
+              {[5, 9, 12, 16].map((o) => <path d={`M ${x + o} ${SECTIONS[2]! - 3} V ${SECTIONS[2]! + 3}`} stroke-width="1" opacity="0.7" />)}
+            </>
+          ))}
+
+          {/* sign-off: the line is empty and the pen waits on the clinician */}
+          <path d="M 216 236 H 378" stroke-width="1" opacity="0.4" />
+          <path d="M 236 268 H 322" stroke-width="1" opacity="0.6" />
+          <g class="hive-breathe text-ink">
+            <path d="M 238 265 L 233 252 L 240 240 L 247 252 Z" stroke-width="1.2" style="fill: var(--color-inset)" data-no-draw />
+            <path d="M 238 265 V 252" stroke-width="1" data-no-draw />
+            <circle cx="240" cy="250" r="1.4" fill="currentColor" stroke="none" />
+          </g>
+          <circle cx="360" cy="262" r="12" stroke-width="1.2" stroke-dasharray="2.5 3" class="text-ink" data-no-draw />
+          <circle cx="360" cy="262" r="6.5" stroke-width="1" stroke-dasharray="1.5 2.5" opacity="0.6" data-no-draw />
         </svg>
       )
     }
