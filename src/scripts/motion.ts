@@ -285,12 +285,16 @@ export async function initMotion(): Promise<void> {
       return true;
     });
     if (!measured.length) return;
+    // While the strokes draw on, travelling pulses (.line-pulse) stay hidden,
+    // so no light runs along a line that is not there yet.
+    svg.setAttribute('data-drawing', '');
     gsap.to(measured, {
       strokeDashoffset: 0,
       duration: 1.6,
       ease: 'power2.inOut',
       stagger: 0.12,
       scrollTrigger: { trigger: svg, start: 'top 82%', once: true },
+      onComplete: () => svg.removeAttribute('data-drawing'),
     });
   });
 

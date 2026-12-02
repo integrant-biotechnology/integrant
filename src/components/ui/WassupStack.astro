@@ -16,9 +16,9 @@
 // drawn on; tiles, dashed posts and projected icons are data-no-draw, which
 // keeps the draw-on near 30 strokes.
 interface Props {
-  products: { icon: string[]; status: string }[];
-  foundation: { icon: string[] }[];
-  governance: string[];
+  products: readonly { readonly icon: readonly string[]; readonly status: string }[];
+  foundation: readonly { readonly icon: readonly string[] }[];
+  governance: readonly string[];
   class?: string;
 }
 

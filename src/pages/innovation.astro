@@ -122,10 +122,10 @@ const archit = PRODUCT_DRAWINGS.archit!;
         <!-- Products layer -->
         <div class="px-5 pt-6 md:px-8 md:pt-8">
           <p class="readout text-xs text-ink-2">Products</p>
-          <ul class="mt-5 grid gap-px border border-hairline bg-hairline sm:grid-cols-2 lg:grid-cols-5">
+          <ul class="mt-5 grid gap-px border border-hairline bg-hairline sm:grid-cols-2 xl:grid-cols-5">
             {
               WASSUP_PRODUCTS.map((product, i) => (
-                <li class:list={['min-w-0 bg-base', i === WASSUP_PRODUCTS.length - 1 && WASSUP_PRODUCTS.length % 2 === 1 && 'sm:col-span-2 lg:col-span-1']}>
+                <li class:list={['min-w-0 bg-base', i === WASSUP_PRODUCTS.length - 1 && WASSUP_PRODUCTS.length % 2 === 1 && 'sm:col-span-2 xl:col-span-1']}>
                   <a
                     href={`#${product.slug}`}
                     class="arch-cell flex h-full min-h-[44px] flex-col gap-4 px-4 py-5 transition-colors duration-300"
@@ -319,7 +319,7 @@ const archit = PRODUCT_DRAWINGS.archit!;
       <!-- Who decides, product by product -->
       <div class="mt-20" data-reveal>
         <p class="readout text-xs text-ink-2">Who decides</p>
-        <div class="table-scroll mt-5 overflow-x-auto border-t border-hairline-strong" tabindex="0" aria-label="Who decides, product by product">
+        <div class="table-scroll mt-5 overflow-x-auto border-t border-hairline-strong" tabindex="0" role="region" aria-label="Who decides, product by product">
           <table class="w-full min-w-[720px] border-collapse text-left">
             <thead>
               <tr class="border-b border-hairline">
@@ -336,7 +336,10 @@ const archit = PRODUCT_DRAWINGS.archit!;
                     <th scope="row" class="whitespace-nowrap py-5 pr-6 font-normal">
                       <span class="flex items-center gap-3">
                         <Pictogram paths={product.icon} draw={false} class="h-7 w-7 shrink-0 text-ink-2" />
-                        <span class="font-display text-lg font-semibold text-ink">{shortName(product.name)}</span>
+                        <span class="flex flex-col items-start gap-2">
+                          <span class="font-display text-lg font-semibold text-ink">{shortName(product.name)}</span>
+                          <StatusPill status={product.status} class="text-xs" />
+                        </span>
                       </span>
                     </th>
                     <td class="py-5 pr-6 text-body leading-relaxed text-ink-2">{product.input}</td>
