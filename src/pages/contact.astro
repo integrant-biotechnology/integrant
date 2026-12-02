@@ -110,22 +110,78 @@ const channels = formEnabled ? CONTACT.channels : CONTACT.channels.filter((c) =>
         <div class="border border-hairline bg-base p-8" data-reveal>
           <p class="readout text-xs text-ink-2">02 — Location</p>
 
+          <div class="relative mt-6">
           <svg
             viewBox={`0 0 ${map.width} ${map.height}`}
-            class="mt-6 w-full text-ink"
+            class="block h-auto w-full text-ink"
+            fill="none"
+            stroke="currentColor"
             aria-hidden="true"
+            focusable="false"
           >
-            {map.dots.map((d) => <circle cx={d.x} cy={d.y} r={d.r} fill="currentColor" opacity="0.22" />)}
-            <circle class="map-marker-ring" cx={map.sydney.x} cy={map.sydney.y} r="14" fill="none" stroke="currentColor" stroke-width="1.5" />
-            <circle cx={map.sydney.x} cy={map.sydney.y} r="4" fill="currentColor" />
-            <text
-              x={map.sydney.x - 14}
-              y={map.sydney.y + 4}
-              text-anchor="end"
-              fill="currentColor"
-              style="font-family: var(--font-display); font-size: 17px; letter-spacing: 0.2em;"
-            >SYDNEY</text>
+            <defs>
+              <clipPath id="contact-map-plate">
+                <rect width={map.width} height={map.height} />
+              </clipPath>
+            </defs>
+
+            {/* survey frame: graticule every 10 degrees, edge ticks, corner brackets */}
+            <g stroke-width="0.75" opacity="0.14" stroke-dasharray="2 6">
+              {map.meridians.map((x) => <path d={`M ${x} 0 V ${map.height}`} />)}
+              {map.parallels.map((y) => <path d={`M 0 ${y} H ${map.width}`} />)}
+            </g>
+            <g stroke-width="1" opacity="0.4">
+              {map.meridians.map((x) => <path d={`M ${x} 0 v 7 M ${x} ${map.height} v -7`} />)}
+              {map.parallels.map((y) => <path d={`M 0 ${y} h 7 M ${map.width} ${y} h -7`} />)}
+            </g>
+            <g stroke-width="1.5" opacity="0.6">
+              <path d={`M 1 17 V 1 H 17 M ${map.width - 17} 1 H ${map.width - 1} V 17 M ${map.width - 1} ${map.height - 17} V ${map.height - 1} H ${map.width - 17} M 17 ${map.height - 1} H 1 V ${map.height - 17}`} />
+            </g>
+
+            {/* range rings at 1000, 2000 and 3000 km from Sydney */}
+            <g clip-path="url(#contact-map-plate)" stroke-width="0.9" opacity="0.26" stroke-dasharray="3 5">
+              {map.rings.map((ring) => <circle cx={map.sydney.x} cy={map.sydney.y} r={ring.r} />)}
+            </g>
+
+            {/* the continent, one group per 400 km band out from Sydney */}
+            <g fill="currentColor" stroke="none">
+              {map.bands.map((band, i) => (
+                <g opacity={band.opacity}>
+                  <g class="map-wave" style={`--i: ${i}`}>
+                    {band.dots.map((d) => <circle cx={d.x} cy={d.y} r={map.r} />)}
+                  </g>
+                </g>
+              ))}
+            </g>
+
+            {/* crosshair through Sydney, broken around the marker */}
+            <g stroke-width="0.9" opacity="0.45">
+              <path d={`M 0 ${map.sydney.y} H ${map.sydney.x - 20} M ${map.sydney.x + 20} ${map.sydney.y} H ${map.width}`} />
+              <path d={`M ${map.sydney.x} 0 V ${map.sydney.y - 20} M ${map.sydney.x} ${map.sydney.y + 20} V ${map.height}`} />
+            </g>
+
+            {/* the marker and its label, out in the Tasman Sea */}
+            <circle class="map-marker-ring" cx={map.sydney.x} cy={map.sydney.y} r="16" stroke-width="1.5" />
+            <circle cx={map.sydney.x} cy={map.sydney.y} r="10" stroke-width="1.5" />
+            <circle cx={map.sydney.x} cy={map.sydney.y} r="4" fill="currentColor" stroke="none" />
+
+            {/* 1000 km scale bar in the Southern Ocean */}
+            <g transform={`translate(28 ${map.height - 34})`} class="max-sm:hidden">
+              <path d={`M 0 0 H ${map.scale1000} M 0 -6 V 6 M ${map.scale1000 / 2} -4 V 4 M ${map.scale1000} -6 V 6`} stroke-width="1.5" opacity="0.7" />
+            </g>
           </svg>
+          {/* Labels are HTML, not SVG text, so they hold the type floor however small the plate gets. Below sm they would crowd the marker, and the address carries the same facts. */}
+          <p
+            class="readout pointer-events-none absolute right-0 text-xs font-semibold text-ink max-sm:hidden"
+            style={`top: ${((map.sydney.y / map.height) * 100).toFixed(2)}%; transform: translateY(calc(-100% - 14px));`}
+            aria-hidden="true"
+          >Sydney</p>
+          <p
+            class="readout pointer-events-none absolute text-xs text-ink-2 max-sm:hidden"
+            style={`left: calc(${(((28 + map.scale1000) / map.width) * 100).toFixed(2)}% + 12px); top: ${(((map.height - 34) / map.height) * 100).toFixed(2)}%; transform: translateY(-50%);`}
+            aria-hidden="true"
+          >1000 km</p>
+          </div>
 
           <div class="mt-8 border-t border-hairline pt-6">
             <p class="font-display text-lg font-semibold text-ink">{CONTACT.address.line1}</p>
