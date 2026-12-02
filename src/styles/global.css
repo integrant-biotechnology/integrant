@@ -1285,6 +1285,20 @@
     70% { transform: scale(1.6); opacity: 0; }
     100% { transform: scale(1.6); opacity: 0; }
   }
+
+  /* The dot bands brighten in turn, nearest Sydney first, so a wave crosses
+     the continent once for every two marker pulses. The base style is the
+     full-strength map, so the motion kill switch leaves every dot visible.
+     Negative delays start each band mid-cycle, which avoids a flash on load. */
+  .map-wave {
+    animation: map-wave 6.4s var(--ease-precise) infinite;
+    animation-delay: calc(var(--i, 0) * 170ms - 6.4s);
+  }
+  @keyframes map-wave {
+    0%, 100% { opacity: 0.6; }
+    7% { opacity: 1; }
+    26% { opacity: 0.6; }
+  }
 }
 
 /* --- Print ------------------------------------------------------------------
