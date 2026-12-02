@@ -1206,13 +1206,18 @@
      switch would otherwise park the impulse at the line's start). */
   .line-pulse {
     stroke-dasharray: 6 120;
-    stroke-dashoffset: 126;
+    /* 132 parks the dash just past the line's end, so nothing sits on the
+       line during the delay or between runs (the pattern repeats every 126). */
+    stroke-dashoffset: 132;
     stroke-linecap: round;
     animation: line-run 4.2s linear infinite;
     animation-delay: 1.8s;
   }
   @keyframes line-run {
-    to { stroke-dashoffset: 0; }
+    to { stroke-dashoffset: 6; }
+  }
+  svg[data-drawing] .line-pulse {
+    visibility: hidden;
   }
 
   /* Hive comb: the surfaced run lights cell by cell towards the consult,
@@ -1243,7 +1248,10 @@
     stroke-dasharray: 100;
     stroke-dashoffset: 0;
     animation: doc-write 9s var(--ease-precise) infinite;
-    animation-delay: calc(var(--i, 0) * 420ms);
+    /* Negative delays: every line is already mid-cycle on load, so none
+       shows written, vanishes, then rewrites. Order is kept (line i trails
+       line i-1 by 420ms). */
+    animation-delay: calc(var(--i, 0) * 420ms - 9s);
   }
   @keyframes doc-write {
     0% { stroke-dashoffset: 100; opacity: 0; }

@@ -238,7 +238,9 @@ const lensLow = `M 96 ${G_FOCUS.y + 124} C 200 ${G_FOCUS.y + 118}, 250 ${G_FOCUS
             <path d={HANDSET} stroke-width="2" class="text-ink" />
           </g>
           {rings.map((d, i) => (
-            <path d={d} stroke-width="1.4" class="hive-breathe text-ink" style={`--i: ${-i * 0.5}`} opacity={(0.9 - i * 0.25).toFixed(2)} data-no-draw />
+            <g opacity={(0.9 - i * 0.25).toFixed(2)}>
+              <path d={d} stroke-width="1.4" class="hive-breathe text-ink" style={`--i: ${-i * 0.5}`} data-no-draw />
+            </g>
           ))}
           <path d={`M ${DIAL.x + DIAL.r + 10} ${DIAL.y} H 150`} stroke-width="1.2" opacity="0.75" />
           <path d={`M ${DIAL.x + DIAL.r + 10} ${DIAL.y} H 150`} stroke-width="2" pathLength="100" class="line-pulse text-ink" data-no-draw />
@@ -312,9 +314,11 @@ const lensLow = `M 96 ${G_FOCUS.y + 124} C 200 ${G_FOCUS.y + 118}, 250 ${G_FOCUS
           <path d="M 16 134 a 10 10 0 0 1 20 0 v 14 a 10 10 0 0 1 -20 0 Z" class="text-ink" />
           {[134, 141, 148].map((y) => <path d={`M 20 ${y} H 32`} stroke-width="1" opacity="0.6" />)}
           <path d="M 10 146 C 10 168, 42 168, 42 146 M 26 166 V 178 M 16 178 H 36" />
-          {voice.map((b, i) => (
-            <line x1={b.x} x2={b.x} y1={HEAD.y - b.h / 2} y2={HEAD.y + b.h / 2} stroke-width="2" opacity="0.75" class="hive-breathe" style={`--i: ${i % 7}`} data-no-draw />
-          ))}
+          <g opacity="0.75">
+            {voice.map((b, i) => (
+              <line x1={b.x} x2={b.x} y1={HEAD.y - b.h / 2} y2={HEAD.y + b.h / 2} stroke-width="2" class="hive-breathe" style={`--i: ${i % 7}`} data-no-draw />
+            ))}
+          </g>
           <path d={`M 44 ${HEAD.y} H ${HEAD.x - 8}`} stroke-width="2" pathLength="100" class="line-pulse text-ink" data-no-draw />
 
           {/* context retrieved from the record, threaded into the history */}
