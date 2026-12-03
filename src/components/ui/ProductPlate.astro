@@ -10,28 +10,34 @@
 // draw-on SVGs would stack getTotalLength calls and scroll triggers).
 // Zero client JS; currentColor keeps it correct in both themes and inside
 // contrast bands.
-import type { Product } from '../../data/products';
+import { PRODUCTS, plateCaption, type Product } from '../../data/products';
 import { getDrawing } from '../../data/product-drawings';
+import ReadoutText from './ReadoutText.astro';
 
 interface Props {
   product: Product;
   mode?: 'hero' | 'card' | 'thumb';
+  /** Card mode only: a shorter 16:10 frame for wide two-up cards (square
+      from xl, where the grid goes four-up and cards are narrow). */
+  compact?: boolean;
   class?: string;
 }
 
-const { product, mode = 'card', class: className = '' } = Astro.props;
+const { product, mode = 'card', compact = false, class: className = '' } = Astro.props;
 const drawing = getDrawing(product.slug);
 
-// Catalogue-flavoured edge readout: prefer an explicit catalogue range,
-// fall back to the first spec value. Objective attributes only (TGA).
-const catalogue =
-  product.specs.find((s) => /catalogue|range/i.test(s.label))?.value ??
-  product.specs[0]?.value ??
-  '';
+// Catalogue-flavoured edge readout: an explicit catalogue range, else the
+// first spec that does not repeat the category. Objective attributes only (TGA).
+const catalogue = plateCaption(product);
 
 const draw = mode !== 'thumb';
-const aspect = mode === 'hero' ? 'aspect-[4/5]' : mode === 'card' ? 'aspect-[4/3]' : '';
-const pad = mode === 'thumb' ? 'p-1.5' : 'py-8 md:py-10';
+// Figure number on the title block: the continuous catalogue index (01–11)
+const fig = String(PRODUCTS.findIndex((p) => p.slug === product.slug) + 1).padStart(2, '0');
+// Card and hero plates take the pointer inspection layer (plate-inspect.ts)
+const inspect = mode !== 'thumb';
+const aspect =
+  mode === 'hero' ? 'aspect-[4/5]' : mode === 'card' ? (compact ? 'aspect-[16/10] xl:aspect-square' : 'aspect-[4/3]') : '';
+const pad = mode === 'thumb' ? 'p-1.5' : compact ? 'py-5 md:py-6' : 'py-8 md:py-10';
 ---
 
 {
@@ -39,18 +45,35 @@ const pad = mode === 'thumb' ? 'p-1.5' : 'py-8 md:py-10';
     <figure
       class={`product-plate relative flex flex-col overflow-hidden border border-hairline bg-inset ${aspect} ${className}`}
       data-mode={mode}
+      {...inspect ? { 'data-inspect': true } : {}}
     >
-      {mode !== 'thumb' && (
-        <>
-          <span class="corner corner-tl border-hairline-strong" aria-hidden="true" />
-          <span class="corner corner-br border-hairline-strong" aria-hidden="true" />
-        </>
-      )}
-
-      <div class={`flex min-h-0 flex-1 items-center justify-center ${pad}`}>
+      <div class={`plate-field relative flex min-h-0 flex-1 items-center justify-center ${pad}`}>
+        {/* Registration corners frame the drawing field, not the title
+            block, so the bottom-right mark never sits on the caption */}
+        {mode !== 'thumb' && (
+          <>
+            <span class="corner corner-tl border-hairline-strong" aria-hidden="true" />
+            <span class="corner corner-br border-hairline-strong" aria-hidden="true" />
+          </>
+        )}
+        {inspect && (
+          <span class="plate-overlay" aria-hidden="true">
+            <span class="plate-spot" />
+            <span class="plate-ruler plate-ruler-x" />
+            <span class="plate-ruler plate-ruler-y" />
+            <span class="plate-line plate-line-x" />
+            <span class="plate-line plate-line-y" />
+            <span class="plate-coord readout text-xs" data-plate-coord />
+          </span>
+        )}
+        {/* Hero only: a 2.5x loupe. plate-inspect.ts clones the drawing into
+            it on first use — vector, so the magnified view stays sharp. */}
+        {mode === 'hero' && (
+          <span class="plate-loupe" aria-hidden="true" inert data-plate-loupe />
+        )}
         <svg
           viewBox={drawing.viewBox}
-          class="h-full max-h-full w-auto text-ink-2"
+          class="plate-drawing h-full max-h-full w-auto text-ink-2"
           fill="none"
           stroke="currentColor"
           stroke-width="1.5"
@@ -76,14 +99,221 @@ const pad = mode === 'thumb' ? 'p-1.5' : 'py-8 md:py-10';
       </div>
 
       {mode !== 'thumb' && (
-        <figcaption class="relative border-t border-hairline px-5 py-3">
-          {/* Every product is a drawing, so the caption carries only the
-              catalogue readout: full width, wrapping on phones, one line
-              from sm so cards in a row stay aligned */}
-          <span class="readout block text-xs text-platinum sm:line-clamp-1" title={catalogue}>{catalogue || product.category}</span>
+        <figcaption class:list={['relative flex items-stretch border-t border-hairline', compact && 'xl:min-h-[4.75rem]']}>
+          {/* Engineering title block: figure number, then the catalogue
+              readout — full width, wrapping on phones, one line from sm so
+              cards in a row stay aligned (two in the narrow four-up grid,
+              where one line would truncate; there the block keeps a
+              two-line height so every drawing field in the row matches) */}
+          <span class="readout flex shrink-0 items-center border-r border-hairline px-4 py-3 text-xs tabular-nums text-ink-2">
+            Fig. {fig}
+          </span>
+          {/* Padding on the wrapper, clamp on the text: line-clamp clips at
+              the padding edge, so padding on the clamped box would let the
+              top of a third line show through. */}
+          <span class="block min-w-0 self-center px-4 py-3">
+            <span class:list={['readout block text-xs text-platinum', compact ? 'sm:line-clamp-2' : 'sm:line-clamp-1']} title={catalogue}>
+              <ReadoutText text={catalogue || product.category} />
+            </span>
+          </span>
         </figcaption>
       )}
       {mode === 'thumb' && <span class="sr-only">{product.name} — technical drawing</span>}
     </figure>
   )
 }
+
+<style>
+  /* --- Inspection layer ------------------------------------------------
+     Pointer-driven (plate-inspect.ts writes --mx/--my in 0–1 and toggles
+     data-inspecting) and only ever wired on fine pointers with motion on.
+     Hairlines and greys only; nothing here takes the pointer. */
+  .plate-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 300ms var(--ease-precise);
+  }
+  .product-plate[data-inspecting] .plate-overlay {
+    opacity: 1;
+  }
+  .plate-spot {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      circle at calc(var(--mx, 0.5) * 100%) calc(var(--my, 0.5) * 100%),
+      color-mix(in srgb, var(--color-ink) 9%, transparent),
+      transparent 42%
+    );
+  }
+  .plate-line {
+    position: absolute;
+    background: var(--color-hairline-strong);
+  }
+  .plate-line-x {
+    left: 0;
+    right: 0;
+    height: 1px;
+    top: calc(var(--my, 0.5) * 100%);
+  }
+  .plate-line-y {
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    left: calc(var(--mx, 0.5) * 100%);
+  }
+  /* Edge rulers: a tick every 5%, a longer one every 25% */
+  .plate-ruler {
+    position: absolute;
+    color: var(--color-hairline-strong);
+  }
+  .plate-ruler-x {
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 10px;
+    background:
+      repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 25%) top / 100% 10px no-repeat,
+      repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 5%) top / 100% 5px no-repeat;
+  }
+  .plate-ruler-y {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 10px;
+    background:
+      repeating-linear-gradient(180deg, currentColor 0 1px, transparent 1px 25%) left / 10px 100% no-repeat,
+      repeating-linear-gradient(180deg, currentColor 0 1px, transparent 1px 5%) left / 5px 100% no-repeat;
+  }
+  /* The live readout needs room: hidden on narrow plates (four-up cards) */
+  .plate-field {
+    container-type: inline-size;
+  }
+  @container (max-width: 380px) {
+    .plate-coord {
+      display: none;
+    }
+  }
+  .plate-coord {
+    position: absolute;
+    top: 14px;
+    right: 18px;
+    color: var(--color-ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Loupe: centred on the pointer (--lx/--ly in px, field coordinates) */
+  .plate-loupe {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 2;
+    width: 176px;
+    height: 176px;
+    overflow: hidden;
+    /* Plate-coloured glass with a firm rim and a faint outer ring, so the
+       lens reads as an instrument rather than a lighter disc */
+    border: 1px solid color-mix(in srgb, var(--color-ink) 55%, transparent);
+    border-radius: 50%;
+    background: var(--color-inset);
+    box-shadow:
+      0 0 0 5px color-mix(in srgb, var(--color-inset) 80%, transparent),
+      0 0 0 6px var(--color-hairline),
+      0 18px 48px rgb(0 0 0 / 0.35);
+    color: var(--color-ink);
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(calc(var(--lx, 0) * 1px - 50%), calc(var(--ly, 0) * 1px - 50%));
+    transition: opacity 250ms var(--ease-precise);
+  }
+  .product-plate[data-inspecting] .plate-loupe[data-ready] {
+    opacity: 1;
+  }
+  /* Centre reticle */
+  .plate-loupe::before,
+  .plate-loupe::after {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    left: 50%;
+    top: 50%;
+    background: var(--color-hairline-strong);
+  }
+  .plate-loupe::before {
+    width: 13px;
+    height: 1px;
+    transform: translate(-50%, -50%);
+  }
+  .plate-loupe::after {
+    width: 1px;
+    height: 13px;
+    transform: translate(-50%, -50%);
+  }
+  .plate-loupe :global(svg) {
+    position: absolute;
+    max-width: none;
+  }
+  /* Magnify the geometry, not the line weight */
+  .plate-loupe :global(path) {
+    vector-effect: non-scaling-stroke;
+    stroke-width: 1.5px;
+  }
+  .plate-loupe :global(path[data-no-draw]) {
+    stroke-width: 1px;
+  }
+
+  .plate-drawing {
+    transition:
+      transform 600ms var(--ease-precise),
+      color 300ms var(--ease-precise);
+  }
+  .product-plate .corner {
+    transition:
+      width 400ms var(--ease-precise),
+      height 400ms var(--ease-precise),
+      border-color 400ms var(--ease-precise);
+  }
+  /* Hover and keyboard focus read the same: corners open out, the drawing
+     comes forward a touch and brightens to full ink. */
+  :global(a:focus-visible) .product-plate .corner {
+    width: 24px;
+    height: 24px;
+    border-color: var(--color-ink);
+  }
+  :global(a:focus-visible) .product-plate .plate-drawing {
+    color: var(--color-ink);
+  }
+  @media (hover: hover) {
+    .product-plate[data-inspect]:hover .corner,
+    :global(a:hover) .product-plate[data-inspect] .corner {
+      width: 24px;
+      height: 24px;
+      border-color: var(--color-ink);
+    }
+    .product-plate[data-inspect]:hover .plate-drawing,
+    :global(a:hover) .product-plate[data-inspect] .plate-drawing {
+      transform: scale(1.025);
+      color: var(--color-ink);
+    }
+  }
+  :global(html[data-motion='off']) .product-plate .plate-drawing {
+    transform: none !important;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .plate-drawing,
+    .product-plate .corner {
+      transition: none;
+    }
+    .product-plate .plate-drawing {
+      transform: none !important;
+    }
+  }
+
+  /* Thumbs scale a 1.5-unit stroke down to a hairline that vanishes at
+     48–64px; hold it at a constant screen width instead. */
+  .product-plate[data-mode='thumb'] path {
+    vector-effect: non-scaling-stroke;
+    stroke-width: 1.25px;
+  }
+</style>
