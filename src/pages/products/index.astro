@@ -254,7 +254,7 @@ const specLine = (p: (typeof PRODUCTS)[number]) => {
 
             <!-- The rest of the line: two-up premium cards -->
             {rest.length > 0 && (
-            <div class="mt-14 grid gap-6 sm:grid-cols-2 xl:grid-cols-4 xl:gap-5">
+            <div class="mt-14 grid gap-6 sm:grid-cols-2 xl:grid-cols-4 xl:gap-5" data-reveal-group>
               {rest.map((product) => (
                 <a
                   id={`sys-${product.slug}`}
@@ -265,7 +265,7 @@ const specLine = (p: (typeof PRODUCTS)[number]) => {
                   data-event-location="catalogue"
                   data-catalogue-item
                   data-regions={regionsOf(product.slug)}
-                  data-reveal
+                  data-reveal-item
                 >
                   <div class="relative overflow-hidden">
                     <ProductPlate product={product} mode="card" compact class="border-0" />
