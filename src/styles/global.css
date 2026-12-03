@@ -564,6 +564,36 @@
   .corner-bl { bottom: 20px; left: 20px; border-bottom: 1px solid; border-left: 1px solid; }
   .corner-br { bottom: 20px; right: 20px; border-bottom: 1px solid; border-right: 1px solid; }
 
+  /* --- Local glass bar ---------------------------------------------------
+     A page's own sticky bar (catalogue filter, system-page sections). In
+     flow the wrap overlays the next section's top padding (negative margin
+     = its own height) so it never adds a band; from md it sticks, docked
+     under the floating nav by dock-under-nav.ts via --bar-shift. */
+  .local-bar-wrap {
+    margin-bottom: -5rem;
+    pointer-events: none;
+  }
+  .local-bar {
+    pointer-events: auto;
+    border: 1px solid var(--color-hairline);
+    border-radius: 14px;
+    background-color: color-mix(in srgb, var(--color-raised) 97%, transparent);
+    /* Unprefixed only: with both declared, the build minifier keeps just
+       the -webkit- one, which Chromium ignores. It adds the prefix itself. */
+    backdrop-filter: blur(20px) saturate(120%);
+  }
+  @supports not (backdrop-filter: blur(1px)) {
+    .local-bar {
+      background-color: var(--color-raised);
+    }
+  }
+  @media (min-width: 48rem) {
+    .local-bar-wrap {
+      top: calc(0.75rem + var(--bar-shift, 0px));
+      transition: top 500ms var(--ease-precise);
+    }
+  }
+
   /* --- Editorial display scale -------------------------------------------
      Named classes instead of per-callsite text-* ladders: the whole site's
      headline hierarchy is three decisions, made once. Rajdhani carries all
