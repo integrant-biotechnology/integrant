@@ -9,7 +9,9 @@
 //   5. plate captions never repeat the card's category
 //   6. plate inspection only on fine pointers with motion on
 //   7. detail pages: copy-reference buttons work with and without the
-//      Clipboard API (skipped until the page ships them)
+//      Clipboard API; the section bar lands every section clear of the nav
+//      and bar and marks it current; three related systems on every page;
+//      the hero loupe only on fine pointers with motion on
 //   8. zero console/page errors on every built route
 //
 // Usage: npx astro preview --port 4322 & node scripts/audit-catalogue.mjs [baseUrl]
@@ -194,12 +196,21 @@ for (const clipboard of [true, false]) {
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(`${BASE}/products/med-tech/archit?motion=off`, { waitUntil: 'networkidle' });
   const button = await page.$('[data-copy-ref]');
-  if (button) {
+  if (!button) fail('copy ref: no [data-copy-ref] button on /products/med-tech/archit');
+  else {
     const ref = await button.getAttribute('data-copy-ref');
     await button.click();
     await page.waitForTimeout(200);
     const status = (await page.textContent('[data-copy-status]'))?.trim() ?? '';
     if (!status.includes(ref)) fail(`copy ref (clipboard ${clipboard}): status "${status}"`);
+    // Either it was copied (check glyph shown) or the reference is left
+    // selected for the reader to copy — never neither
+    const outcome = await button.evaluate((el) => ({
+      copied: el.hasAttribute('data-copied'),
+      selected: window.getSelection()?.toString().trim() ?? '',
+    }));
+    if (!outcome.copied && outcome.selected !== ref)
+      fail(`copy ref (clipboard ${clipboard}): neither copied nor selected (selection "${outcome.selected}")`);
     if (clipboard) {
       const text = await page.evaluate(() => navigator.clipboard.readText());
       if (text !== ref) fail(`copy ref: clipboard holds "${text}", expected "${ref}"`);
@@ -235,6 +246,94 @@ console.log('6. copy reference done');
 }
 console.log('6b. plate inspection done');
 
+// --- 6c. system pages: section bar, related systems, hero loupe ----------
+{
+  const systemRoutes = ROUTES.filter((r) => /^\/products\/[^/]+\/[^/]+$/.test(r));
+  if (systemRoutes.length < 11) fail(`system pages: only ${systemRoutes.length} routes found`);
+
+  // Related: always three, never the page's own system
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await ctx.newPage();
+    for (const route of systemRoutes) {
+      await page.goto(`${BASE}${route}?motion=off`, { waitUntil: 'networkidle' });
+      const hrefs = await page.$$eval('[data-related] a', (as) => as.map((a) => a.getAttribute('href')));
+      if (hrefs.length !== 3) fail(`${route}: ${hrefs.length} related systems, expected 3`);
+      if (hrefs.includes(route)) fail(`${route}: related systems include the page itself`);
+      if (new Set(hrefs).size !== hrefs.length) fail(`${route}: duplicate related systems`);
+      const pager = await page.$$eval('nav[aria-label="Catalogue walk-through"] a', (as) => as.map((a) => a.getAttribute('href')));
+      if (hrefs.some((h) => pager.includes(h))) fail(`${route}: a related system repeats the pager below it`);
+    }
+    await ctx.close();
+  }
+
+  // Section bar: every link lands its section's eyebrow below the bar and
+  // nav, and the link becomes current. Phones: no bar at all.
+  for (const width of [768, 1024, 1440]) {
+    for (const q of ['?forcevisible', '?motion=off']) {
+      for (const route of ['/products/med-tech/archit', '/products/bio-tech/frameit']) {
+        const ctx = await browser.newContext({ viewport: { width, height: 900 } });
+        const page = await ctx.newPage();
+        await page.goto(`${BASE}${route}${q}`, { waitUntil: 'networkidle' });
+        await page.waitForTimeout(q.includes('forcevisible') ? 1800 : 200);
+        const ids = await page.$$eval('[data-section-link]', (as) => as.map((a) => a.dataset.sectionLink));
+        for (const id of ids) {
+          await page.click(`[data-section-link="${id}"]`);
+          await page.waitForTimeout(q.includes('forcevisible') ? 1600 : 400);
+          const m = await page.evaluate((id) => {
+            const bar = document.querySelector('[data-section-bar] .local-bar').getBoundingClientRect();
+            const nav = document.querySelector('.site-nav');
+            const navBottom = nav.dataset.hidden === 'true' ? 0 : nav.querySelector('.nav-shell').getBoundingClientRect().bottom;
+            const section = document.getElementById(id);
+            const head = section.querySelector('.eyebrow, [data-reveal]') ?? section;
+            const current = document.querySelector('[data-section-link][aria-current]')?.dataset.sectionLink ?? null;
+            return { top: head.getBoundingClientRect().top, clear: Math.max(bar.bottom, navBottom), vh: innerHeight, current };
+          }, id);
+          if (m.top < m.clear || m.top > m.vh * 0.6)
+            fail(`${route} ${width}${q} section "${id}": heading at ${Math.round(m.top)}px (clear ${Math.round(m.clear)}, viewport ${m.vh})`);
+          // The last section can sit too low to reach the tracking band
+          if (m.current !== id && id !== 'enquire') fail(`${route} ${width}${q} section "${id}": current is "${m.current}"`);
+        }
+        await ctx.close();
+      }
+    }
+  }
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    await page.goto(`${BASE}/products/med-tech/archit?forcevisible`, { waitUntil: 'networkidle' });
+    const shown = await page.$eval('[data-section-bar]', (el) => getComputedStyle(el).display !== 'none');
+    if (shown) fail('section bar: shown on a phone');
+    await ctx.close();
+  }
+
+  // Loupe: on for a desktop mouse with motion on; never on touch or motion off
+  const cases = [
+    { name: 'desktop', opts: { viewport: { width: 1280, height: 900 } }, q: '?forcevisible', expect: true },
+    { name: 'touch', opts: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, q: '?forcevisible', expect: false },
+    { name: 'motion off', opts: { viewport: { width: 1280, height: 900 } }, q: '?motion=off', expect: false },
+  ];
+  for (const c of cases) {
+    const ctx = await browser.newContext(c.opts);
+    const page = await ctx.newPage();
+    await page.goto(`${BASE}/products/med-tech/archit${c.q}`, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(2000);
+    const field = page.locator('.product-plate[data-mode="hero"] .plate-field');
+    if (c.opts.hasTouch) await field.tap();
+    else await field.hover({ position: { x: 140, y: 140 } });
+    await page.waitForTimeout(600);
+    const on = await page.$eval('[data-plate-loupe]', (el) => Boolean(el.querySelector('svg')) && getComputedStyle(el).opacity === '1');
+    if (on !== c.expect) fail(`hero loupe (${c.name}): ${on ? 'shown' : 'hidden'}, expected ${c.expect ? 'shown' : 'hidden'}`);
+    // The clone must stay out of the accessibility tree
+    if (on) {
+      const hidden = await page.$eval('[data-plate-loupe]', (el) => el.getAttribute('aria-hidden') === 'true' && el.hasAttribute('inert'));
+      if (!hidden) fail('hero loupe: not aria-hidden + inert');
+    }
+    await ctx.close();
+  }
+}
+console.log('6c. system pages done');
+
 // --- 7. console-clean on every route, motion on ---------------------------
 {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -257,4 +356,4 @@ if (problems.length) {
   problems.forEach((p) => console.error('  ' + p));
   process.exit(1);
 }
-console.log('\n✓ catalogue audit: filter, anchors, reveals, captions, copy-ref and console all clean');
+console.log('\n✓ catalogue audit: filter, anchors, reveals, captions, copy-ref, system pages and console all clean');

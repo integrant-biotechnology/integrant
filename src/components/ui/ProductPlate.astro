@@ -66,6 +66,11 @@ const pad = mode === 'thumb' ? 'p-1.5' : compact ? 'py-5 md:py-6' : 'py-8 md:py-
             <span class="plate-coord readout text-xs" data-plate-coord />
           </span>
         )}
+        {/* Hero only: a 2.5x loupe. plate-inspect.ts clones the drawing into
+            it on first use — vector, so the magnified view stays sharp. */}
+        {mode === 'hero' && (
+          <span class="plate-loupe" aria-hidden="true" inert data-plate-loupe />
+        )}
         <svg
           viewBox={drawing.viewBox}
           class="plate-drawing h-full max-h-full w-auto text-ink-2"
@@ -196,6 +201,66 @@ const pad = mode === 'thumb' ? 'p-1.5' : compact ? 'py-5 md:py-6' : 'py-8 md:py-
     right: 18px;
     color: var(--color-ink-2);
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Loupe: centred on the pointer (--lx/--ly in px, field coordinates) */
+  .plate-loupe {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 2;
+    width: 176px;
+    height: 176px;
+    overflow: hidden;
+    /* Plate-coloured glass with a firm rim and a faint outer ring, so the
+       lens reads as an instrument rather than a lighter disc */
+    border: 1px solid color-mix(in srgb, var(--color-ink) 55%, transparent);
+    border-radius: 50%;
+    background: var(--color-inset);
+    box-shadow:
+      0 0 0 5px color-mix(in srgb, var(--color-inset) 80%, transparent),
+      0 0 0 6px var(--color-hairline),
+      0 18px 48px rgb(0 0 0 / 0.35);
+    color: var(--color-ink);
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(calc(var(--lx, 0) * 1px - 50%), calc(var(--ly, 0) * 1px - 50%));
+    transition: opacity 250ms var(--ease-precise);
+  }
+  .product-plate[data-inspecting] .plate-loupe[data-ready] {
+    opacity: 1;
+  }
+  /* Centre reticle */
+  .plate-loupe::before,
+  .plate-loupe::after {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    left: 50%;
+    top: 50%;
+    background: var(--color-hairline-strong);
+  }
+  .plate-loupe::before {
+    width: 13px;
+    height: 1px;
+    transform: translate(-50%, -50%);
+  }
+  .plate-loupe::after {
+    width: 1px;
+    height: 13px;
+    transform: translate(-50%, -50%);
+  }
+  .plate-loupe :global(svg) {
+    position: absolute;
+    max-width: none;
+  }
+  /* Magnify the geometry, not the line weight */
+  .plate-loupe :global(path) {
+    vector-effect: non-scaling-stroke;
+    stroke-width: 1.5px;
+  }
+  .plate-loupe :global(path[data-no-draw]) {
+    stroke-width: 1px;
   }
 
   .plate-drawing {

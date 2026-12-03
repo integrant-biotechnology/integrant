@@ -6,6 +6,7 @@
  * Wired only from initMotion() (so it sits behind the single reduced-motion
  * gate) and only on devices with a fine, hovering pointer. One delegated,
  * passive, rAF-throttled listener per page; the CSS does the drawing.
+ * Hero plates add a 2.5x loupe ([data-plate-loupe]) on the same listener.
  */
 export function initPlateInspect(): void {
   if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
@@ -50,6 +51,38 @@ export function initPlateInspect(): void {
     active.style.setProperty('--my', y.toFixed(4));
     const coord = active.querySelector('[data-plate-coord]');
     if (coord) coord.textContent = `X ${x.toFixed(2)} · Y ${y.toFixed(2)}`;
+    const loupe = active.querySelector<HTMLElement>('[data-plate-loupe]');
+    if (loupe) magnify(loupe, field, r, e);
+  };
+
+  // Hero loupe: a static clone of the drawing at ZOOM, offset so the point
+  // under the pointer sits at the lens centre. Cloned lazily on first use
+  // (after any draw-on has run) with the draw-on's inline dash styles
+  // stripped, so the magnified view is always the finished drawing.
+  const ZOOM = 2.5;
+  const magnify = (loupe: HTMLElement, field: HTMLElement, fieldRect: DOMRect, e: PointerEvent) => {
+    const source = field.querySelector<SVGSVGElement>('svg.plate-drawing');
+    if (!source) return;
+    let clone = loupe.querySelector('svg');
+    if (!clone) {
+      clone = source.cloneNode(true) as SVGSVGElement;
+      clone.removeAttribute('class');
+      clone.removeAttribute('data-draw');
+      clone.removeAttribute('data-drawing');
+      clone.querySelectorAll('[style]').forEach((el) => el.removeAttribute('style'));
+      loupe.append(clone);
+      loupe.setAttribute('data-ready', '');
+    }
+    const s = source.getBoundingClientRect();
+    const px = e.clientX - fieldRect.left;
+    const py = e.clientY - fieldRect.top;
+    const half = loupe.offsetWidth / 2;
+    loupe.style.setProperty('--lx', px.toFixed(1));
+    loupe.style.setProperty('--ly', py.toFixed(1));
+    clone.style.width = `${(s.width * ZOOM).toFixed(1)}px`;
+    clone.style.height = `${(s.height * ZOOM).toFixed(1)}px`;
+    clone.style.left = `${(half - (e.clientX - s.left) * ZOOM).toFixed(1)}px`;
+    clone.style.top = `${(half - (e.clientY - s.top) * ZOOM).toFixed(1)}px`;
   };
 
   document.addEventListener(

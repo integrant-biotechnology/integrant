@@ -166,8 +166,8 @@ const specLine = (p: (typeof PRODUCTS)[number]) => {
   <!-- The catalogue: a sticky filter bar over both divisions. The wrapper
        bounds the sticky range, so the bar releases after the last system. -->
   <div id="catalogue" class="relative">
-    <div class="catalogue-bar-wrap z-30 px-4 pt-5 md:sticky md:px-6" data-catalogue-bar data-regions-map={JSON.stringify(REGION_NAMES)}>
-      <div class="catalogue-bar mx-auto flex h-[3.75rem] max-w-6xl items-center gap-2 px-2 md:px-3">
+    <div class="local-bar-wrap catalogue-bar-wrap z-30 px-4 pt-5 md:sticky md:px-6" data-catalogue-bar data-regions-map={JSON.stringify(REGION_NAMES)}>
+      <div class="local-bar catalogue-bar mx-auto flex h-[3.75rem] max-w-6xl items-center gap-2 px-2 md:px-3">
         <div class="hidden shrink-0 items-center xl:flex" role="group" aria-label="Divisions">
           {
             PRODUCT_LINES.map((line) => (
@@ -329,6 +329,8 @@ const specLine = (p: (typeof PRODUCTS)[number]) => {
 </Base>
 
 <script>
+  import { dockUnderNav } from '../../scripts/dock-under-nav';
+
   // Catalogue controller — anatomy filter, division tabs, sticky-bar offset.
   // Progressive enhancement: without JS the full catalogue shows and every
   // index/tab link is a plain anchor. The ?region= value is only ever
@@ -489,23 +491,7 @@ const specLine = (p: (typeof PRODUCTS)[number]) => {
 
     // Sticky offset: sit under the floating nav while it shows, rise to the
     // top edge when it retracts on scroll-down.
-    const header = document.querySelector<HTMLElement>('.site-nav');
-    const shell = header?.querySelector<HTMLElement>('.nav-shell');
-    if (header && shell) {
-      // Layout boxes, not the live rect: the header slides with a transform,
-      // so at the moment data-hidden flips its rect is still mid-transition.
-      const sync = () => {
-        const visible = header.dataset.hidden !== 'true';
-        // Docked 6px under the nav shell (0.75rem - 6px = the 0.375rem gap)
-        const bottom = visible ? shell.offsetTop + shell.offsetHeight - 6 : 0;
-        bar.style.setProperty('--bar-shift', `${Math.max(0, Math.round(bottom))}px`);
-      };
-      sync();
-      new MutationObserver(sync).observe(header, { attributes: true, attributeFilter: ['data-hidden', 'data-scrolled'] });
-      // The shell's margin eases in when it detaches; re-read when it lands
-      header.addEventListener('transitionend', sync);
-      window.addEventListener('resize', sync, { passive: true });
-    }
+    dockUnderNav(bar);
   }
 </script>
 
@@ -556,28 +542,7 @@ const specLine = (p: (typeof PRODUCTS)[number]) => {
   /* --- Sticky catalogue bar ------------------------------------------- */
   /* In flow it overlays the first section's top padding (negative margin =
      its own height), so it never adds a band of its own. */
-  .catalogue-bar-wrap {
-    margin-bottom: -5rem;
-    pointer-events: none;
-  }
-  .catalogue-bar {
-    pointer-events: auto;
-    border: 1px solid var(--color-hairline);
-    border-radius: 14px;
-    background-color: color-mix(in srgb, var(--color-raised) 97%, transparent);
-    backdrop-filter: blur(20px) saturate(120%);
-    -webkit-backdrop-filter: blur(20px) saturate(120%);
-  }
-  @supports not (backdrop-filter: blur(1px)) {
-    .catalogue-bar {
-      background-color: var(--color-raised);
-    }
-  }
   @media (min-width: 48rem) {
-    .catalogue-bar-wrap {
-      top: calc(0.75rem + var(--bar-shift, 0px));
-      transition: top 500ms var(--ease-precise);
-    }
     /* Anchor jumps clear the nav and the stuck bar */
     .catalogue-target,
     [data-line-section] {

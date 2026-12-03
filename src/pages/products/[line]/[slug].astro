@@ -1,6 +1,7 @@
 ---
 import Base from '../../../layouts/Base.astro';
-import { PRODUCTS, type Product } from '../../../data/products';
+import { PRODUCTS, displaySpecs, type Product } from '../../../data/products';
+import { ANATOMY_AREAS } from '../../../data/anatomy-areas';
 import NeuralField from '../../../components/ui/NeuralField.astro';
 import ProductPlate from '../../../components/ui/ProductPlate.astro';
 
@@ -17,10 +18,29 @@ interface Props {
 
 const { product } = Astro.props;
 const lineLabel = product.line === 'med-tech' ? 'Med-Tech' : 'Bio-Tech';
-const related = PRODUCTS.filter((p) => p.line === product.line && p.slug !== product.slug).slice(0, 3);
-
 // Continuous catalogue index — same numbering as /products and the homepage
 const position = PRODUCTS.findIndex((p) => p.slug === product.slug);
+
+// Related systems: always three. Same division first, then systems that
+// share an anatomy region, then the nearest catalogue neighbours — so the
+// two-system Bio-Tech line no longer dead-ends on a single card. The
+// pager's previous/next systems are left out: they sit directly below.
+const regionsOf = (slug: string) => ANATOMY_AREAS.filter((a) => a.productSlugs.includes(slug)).map((a) => a.slug);
+const ownRegions = new Set(regionsOf(product.slug));
+const rank = (p: Product) => [
+  p.line === product.line ? 0 : 1,
+  regionsOf(p.slug).some((r) => ownRegions.has(r)) ? 0 : 1,
+  Math.abs(PRODUCTS.indexOf(p) - position),
+];
+const pagerSlugs = new Set([
+  PRODUCTS[(position - 1 + PRODUCTS.length) % PRODUCTS.length].slug,
+  PRODUCTS[(position + 1) % PRODUCTS.length].slug,
+]);
+const related = PRODUCTS.filter((p) => p.slug !== product.slug && !pagerSlugs.has(p.slug))
+  .map((p) => ({ p, key: rank(p) }))
+  .sort((a, b) => a.key[0] - b.key[0] || a.key[1] - b.key[1] || a.key[2] - b.key[2])
+  .slice(0, 3)
+  .map(({ p }) => p);
 const folio = `System ${String(position + 1).padStart(2, '0')} / ${PRODUCTS.length}`;
 const pad = (i: number) => String(i + 1).padStart(2, '0');
 // Pager wraps at the ends so the walk-through never dead-ends
@@ -30,10 +50,30 @@ const next = PRODUCTS[(position + 1) % PRODUCTS.length];
 // The hero rail already states the first three specs, so the engineering
 // panel carries only what the rail does not: any further specs, what the
 // system is designed for, and what a set contains. With nothing further to
-// say, the panel is not rendered at all.
+// say, the panel is not rendered at all. displaySpecs drops a Type spec
+// that only repeats the category (the eyebrow above the name says it).
 const HERO_SPECS = 3;
-const moreSpecs = product.specs.slice(HERO_SPECS);
+// A rail needs three entries to hold its row: when the dedupe would leave
+// fewer, keep the full list.
+const deduped = displaySpecs(product);
+const specs = deduped.length >= HERO_SPECS ? deduped : product.specs;
+const heroSpecs = specs.slice(0, HERO_SPECS);
+const moreSpecs = specs.slice(HERO_SPECS);
 const hasPanel = moreSpecs.length > 0 || Boolean(product.applications) || Boolean(product.contents);
+const hasTables = Boolean(product.tables && product.tables.length > 0);
+
+// Section bar: only the sections this system actually renders
+const sectionLinks = [
+  { id: 'overview', label: 'Overview' },
+  ...(hasPanel ? [{ id: 'specification', label: 'Specification' }] : []),
+  ...(hasTables ? [{ id: 'catalogue', label: 'Catalogue' }] : []),
+  { id: 'enquire', label: 'Enquire' },
+];
+// The column that carries the orderable reference (Ref / Catalogue)
+const refColumn = (columns: string[]) => columns.findIndex((c) => /^(ref|catalogue)$/i.test(c.trim()));
+const hasRefs = Boolean(product.tables?.some((t) => refColumn(t.columns) >= 0));
+const refWidth = (table: { columns: string[]; rows: string[][] }) =>
+  Math.max(...table.rows.map((r) => r[refColumn(table.columns)]?.length ?? 0));
 
 // Minimal, claim-free structured data: name/brand/description only — no
 // medical properties, offers or ratings (TGA posture carries into metadata).
@@ -122,7 +162,7 @@ if (metaDescription.length > 158) {
           <dd class="mt-1.5 font-display text-body font-semibold text-ink">{lineLabel}</dd>
         </div>
         {
-          product.specs.slice(0, HERO_SPECS).map((spec) => (
+          heroSpecs.map((spec) => (
             <div>
               <dt class="readout text-xs text-ink-2">{spec.label}</dt>
               <dd class="mt-1.5 font-display text-body font-semibold text-ink">{spec.value}</dd>
@@ -133,10 +173,39 @@ if (metaDescription.length > 158) {
     </div>
   </section>
 
+  <!-- Overview to catalogue scroll under one sticky section bar (md up);
+       the wrapper bounds how long it sticks. -->
+  <div class="relative">
+  <div class="local-bar-wrap z-30 hidden px-4 pt-5 md:sticky md:block md:px-6" data-section-bar>
+    <nav aria-label={`${product.name} sections`} class="local-bar mx-auto flex h-[3.75rem] max-w-6xl items-center gap-4 px-6">
+      <a href="#overview" class="mr-auto flex min-h-[44px] min-w-0 items-center">
+        <span class="flex min-w-0 items-baseline gap-3">
+          <span class="readout shrink-0 text-xs tabular-nums text-ink-2">Fig. {String(position + 1).padStart(2, '0')}</span>
+          <span class="hidden truncate font-display text-xl font-bold text-ink lg:block">{product.name}</span>
+        </span>
+      </a>
+      <ul class="flex items-center gap-1">
+        {
+          sectionLinks.map((link) => (
+            <li>
+              <a
+                href={`#${link.id}`}
+                class:list={['section-link readout text-xs', link.id === 'enquire' && 'section-link-cta']}
+                data-section-link={link.id}
+              >
+                {link.label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+  </div>
+
   <!-- Overview + design features -->
-  <section class="relative bg-raised text-ink">
+  <section id="overview" class="relative bg-raised text-ink" data-system-section>
     <NeuralField variant="organic" seed={97} />
-    <div class="mx-auto grid max-w-6xl gap-14 px-6 py-16 md:grid-cols-2 md:py-32">
+    <div class="mx-auto grid max-w-6xl gap-14 px-6 py-16 md:grid-cols-2 md:pb-32 md:pt-44">
       <div>
         <p class="eyebrow" data-reveal>01 — Overview</p>
         <h2 class="display-2 mt-5" data-reveal>The system.</h2>
@@ -169,7 +238,7 @@ if (metaDescription.length > 158) {
   <!-- Engineering panel: further specs + applications + contents -->
   {
     hasPanel && (
-  <section class="relative bg-base text-ink">
+  <section id="specification" class="relative bg-base text-ink" data-system-section>
     <NeuralField variant="lattice" seed={101} />
     <div class="mx-auto max-w-6xl px-6 py-16 md:py-32">
       <p class="eyebrow" data-reveal>03 — Specification</p>
@@ -219,11 +288,13 @@ if (metaDescription.length > 158) {
 
   <!-- Catalogue tables — engineering-drawing treatment -->
   {
-    product.tables && product.tables.length > 0 && (
-      <section class="relative bg-raised text-ink">
+    hasTables && product.tables && (
+      <section id="catalogue" class="relative bg-raised text-ink" data-system-section>
         <div class="mx-auto max-w-6xl px-6 py-16 md:py-32">
           <p class="eyebrow" data-reveal>04 — Catalogue</p>
           <h2 class="display-2 mt-5" data-reveal>Reference numbers.</h2>
+
+          {hasRefs && <p class="sr-only" role="status" data-copy-status />}
 
           <div class="mt-10 space-y-14">
             {product.tables.map((table) => (
@@ -231,8 +302,9 @@ if (metaDescription.length > 158) {
                 {table.caption && (
                   <div class="flex items-baseline justify-between gap-6">
                     <h3 class="font-display text-2xl font-semibold text-ink">{table.caption}</h3>
-                    <p class="readout text-xs text-ink-2">
+                    <p class="readout text-right text-xs text-ink-2">
                       {table.rows.length} reference{table.rows.length === 1 ? '' : 's'}
+                      {refColumn(table.columns) >= 0 && <span class="hidden sm:inline"> · Select to copy</span>}
                     </p>
                   </div>
                 )}
@@ -257,17 +329,43 @@ if (metaDescription.length > 158) {
                     <tbody>
                       {table.rows.map((row) => (
                         <tr class="border-b border-hairline transition-colors duration-200 last:border-0 hover:bg-inset">
-                          {row.map((cell, cellIndex) => (
-                            <td
-                              class={
-                                cellIndex === 0
-                                  ? 'px-6 py-4 font-display text-body font-semibold tabular-nums text-ink'
-                                  : 'px-6 py-4 text-sm text-ink-2'
-                              }
-                            >
-                              {cell}
-                            </td>
-                          ))}
+                          {row.map((cell, cellIndex) =>
+                            cellIndex === refColumn(table.columns) ? (
+                              <td class="p-0">
+                                {/* The reference copies on click — procurement
+                                    quotes these; the button fills the cell, so
+                                    the row height is its hit area */}
+                                <button
+                                  type="button"
+                                  class="copy-ref flex min-h-[44px] w-full items-center gap-3 px-6 py-4 text-left font-display text-body font-semibold tabular-nums text-ink"
+                                  data-copy-ref={cell}
+                                  aria-label={`Copy reference ${cell}`}
+                                >
+                                  {/* Fixed-width text so every glyph in the column lines up */}
+                                  <span data-copy-text style={`min-width: ${refWidth(table)}ch`}>{cell}</span>
+                                  <span class="copy-slot relative h-4 w-4 shrink-0 text-ink-2" aria-hidden="true">
+                                    <svg class="copy-glyph absolute inset-0 h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" focusable="false">
+                                      <rect x="5.5" y="5.5" width="8" height="8" />
+                                      <path d="M10.5 3.5v-1h-8v8h1" />
+                                    </svg>
+                                    <svg class="copy-done absolute inset-0 h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                                      <path d="M3 8.5l3.2 3L13 4.5" />
+                                    </svg>
+                                  </span>
+                                </button>
+                              </td>
+                            ) : (
+                              <td
+                                class={
+                                  cellIndex === 0
+                                    ? 'px-6 py-4 font-display text-body font-semibold tabular-nums text-ink'
+                                    : 'px-6 py-4 text-sm text-ink-2'
+                                }
+                              >
+                                {cell}
+                              </td>
+                            ),
+                          )}
                         </tr>
                       ))}
                     </tbody>
@@ -281,8 +379,11 @@ if (metaDescription.length > 158) {
     )
   }
 
-  <!-- Enquiry + regulatory note -->
-  <section data-contrast class="relative bg-base text-ink">
+  </div>
+
+  <!-- Enquiry + regulatory note (outside the bar's range: the bar would
+       sit light-on-dark over this always-dark band) -->
+  <section id="enquire" data-contrast class="relative bg-base text-ink" data-system-section>
     <div class="mx-auto max-w-6xl px-6 py-16 md:py-28">
       <p class="readout text-xs text-ink-2" data-reveal>
         {product.name} · Supplied on enquiry · AU / NZ
@@ -328,7 +429,7 @@ if (metaDescription.length > 158) {
       <section class="relative bg-raised text-ink" data-print-hide>
         <div class="mx-auto max-w-6xl px-6 py-16 md:py-28">
           <h2 class="eyebrow" data-reveal>Related systems</h2>
-          <div class="mt-10 grid gap-6 sm:grid-cols-3">
+          <div class="mt-10 grid gap-6 sm:grid-cols-3" data-related>
             {related.map((item) => (
               <a
                 href={`/products/${item.line}/${item.slug}`}
@@ -355,27 +456,247 @@ if (metaDescription.length > 158) {
     )
   }
 
-  <!-- The walk-through: prev / next along the catalogue index -->
-  <nav aria-label="Catalogue walk-through" class="relative bg-base text-ink" data-print-hide>
-    <div class="mx-auto grid max-w-6xl grid-cols-2 border-t border-hairline">
+  <!-- The walk-through: prev / next along the catalogue index. Stacked on
+       phones, where a half-width cell would wrap a long name to three lines. -->
+  <nav aria-label="Catalogue walk-through" class="relative border-t border-hairline bg-raised text-ink" data-print-hide>
+    <div class="mx-auto grid max-w-6xl px-6 sm:grid-cols-2">
       <a
         href={`/products/${prev.line}/${prev.slug}`}
-        class="group flex min-h-28 flex-col justify-center gap-2 border-r border-hairline py-8 pr-6 transition-colors duration-300 hover:bg-raised md:py-10"
+        class="pager-link group flex min-h-28 items-center gap-5 border-b border-hairline py-8 transition-colors duration-300 hover:bg-inset sm:border-b-0 sm:border-r sm:pr-6 md:py-10"
       >
-        <span class="readout text-xs text-ink-2">← {pad((position - 1 + PRODUCTS.length) % PRODUCTS.length)}</span>
-        <span class="font-display text-2xl font-bold text-ink-2 transition-colors duration-300 group-hover:text-ink md:text-3xl">
-          {prev.name}
+        <span class="pager-arrow readout hidden text-xl text-ink-2 sm:block" aria-hidden="true">←</span>
+        <span class="hidden shrink-0 md:block" aria-hidden="true"><ProductPlate product={prev} mode="thumb" class="h-16 w-16" /></span>
+        <span class="flex min-w-0 flex-col gap-2">
+          <span class="readout whitespace-nowrap text-xs text-ink-2"><span class="sm:hidden" aria-hidden="true">← </span>Previous · {pad((position - 1 + PRODUCTS.length) % PRODUCTS.length)}</span>
+          <span class="font-display text-2xl font-bold text-ink-2 transition-colors duration-300 group-hover:text-ink md:text-3xl">
+            {prev.name}
+          </span>
         </span>
       </a>
       <a
         href={`/products/${next.line}/${next.slug}`}
-        class="group flex min-h-28 flex-col items-end justify-center gap-2 py-8 pl-6 text-right transition-colors duration-300 hover:bg-raised md:py-10"
+        class="pager-link group flex min-h-28 items-center justify-end gap-5 py-8 text-right transition-colors duration-300 hover:bg-inset sm:pl-6 md:py-10"
       >
-        <span class="readout text-xs text-ink-2">{pad((position + 1) % PRODUCTS.length)} →</span>
-        <span class="font-display text-2xl font-bold text-ink-2 transition-colors duration-300 group-hover:text-ink md:text-3xl">
-          {next.name}
+        <span class="flex min-w-0 flex-col items-end gap-2">
+          <span class="readout whitespace-nowrap text-xs text-ink-2">Next · {pad((position + 1) % PRODUCTS.length)}<span class="sm:hidden" aria-hidden="true"> →</span></span>
+          <span class="font-display text-2xl font-bold text-ink-2 transition-colors duration-300 group-hover:text-ink md:text-3xl">
+            {next.name}
+          </span>
         </span>
+        <span class="hidden shrink-0 md:block" aria-hidden="true"><ProductPlate product={next} mode="thumb" class="h-16 w-16" /></span>
+        <span class="pager-arrow pager-arrow-next readout hidden text-xl text-ink-2 sm:block" aria-hidden="true">→</span>
       </a>
     </div>
   </nav>
 </Base>
+
+<script>
+  import { dockUnderNav } from '../../../scripts/dock-under-nav';
+
+  // System-page controller: section bar (dock + active section) and the
+  // copy-reference cells. Progressive enhancement: without JS the bar is a
+  // list of plain anchors and every reference is still readable text.
+  const bar = document.querySelector<HTMLElement>('[data-section-bar]');
+  if (bar) {
+    dockUnderNav(bar);
+
+    const links = [...bar.querySelectorAll<HTMLAnchorElement>('[data-section-link]')];
+    const sections = [...document.querySelectorAll<HTMLElement>('[data-system-section]')];
+    // Current section = the last one whose top has passed 40% of the
+    // viewport (a short section still gets its turn, unlike a narrow
+    // intersection band). rAF-throttled; Lenis scrolls the window, so the
+    // native scroll event covers both modes.
+    let frame = 0;
+    const track = () => {
+      frame = 0;
+      const line = window.innerHeight * 0.4;
+      let current: string | null = null;
+      for (const s of sections) if (s.getBoundingClientRect().top <= line) current = s.id;
+      links.forEach((a) => (a.dataset.sectionLink === current ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
+    };
+    if (sections.length) {
+      track();
+      window.addEventListener('scroll', () => (frame ||= requestAnimationFrame(track)), { passive: true });
+      window.addEventListener('resize', () => (frame ||= requestAnimationFrame(track)), { passive: true });
+    }
+  }
+
+  // Copy a catalogue reference. Clipboard API first; without it (http, older
+  // Safari, denied permission) select the text and try the legacy command,
+  // and if that fails too, leave it selected and say how to copy it.
+  const status = document.querySelector<HTMLElement>('[data-copy-status]');
+  let reset = 0;
+  const announce = (message: string) => {
+    if (!status) return;
+    // Clear first so a repeat of the same message is announced again
+    status.textContent = '';
+    requestAnimationFrame(() => (status.textContent = message));
+  };
+  const selectText = (el: Element) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+  };
+  const legacyCopy = (el: Element): boolean => {
+    selectText(el);
+    try {
+      return document.execCommand('copy');
+    } catch {
+      return false;
+    }
+  };
+
+  document.querySelectorAll<HTMLButtonElement>('[data-copy-ref]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const ref = button.dataset.copyRef ?? '';
+      const text = button.querySelector('[data-copy-text]');
+      if (!ref || !text) return;
+      let copied = false;
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(ref);
+          copied = true;
+        }
+      } catch {
+        copied = false;
+      }
+      if (!copied) {
+        copied = legacyCopy(text);
+        // Copied: drop the selection highlight (the browser's, not ours)
+        if (copied) window.getSelection()?.removeAllRanges();
+      }
+      if (!copied) {
+        selectText(text);
+        announce(`${ref} selected — copy it with your keyboard`);
+        return;
+      }
+      document.querySelectorAll('[data-copy-ref][data-copied]').forEach((b) => b.removeAttribute('data-copied'));
+      button.setAttribute('data-copied', '');
+      announce(`Copied ${ref}`);
+      window.clearTimeout(reset);
+      reset = window.setTimeout(() => button.removeAttribute('data-copied'), 1800);
+    });
+  });
+</script>
+
+<style>
+  /* --- Section bar ----------------------------------------------------- */
+  .section-link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 0.75rem;
+    letter-spacing: 0.1em;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    color: var(--color-ink-2);
+    white-space: nowrap;
+    transition:
+      color 300ms var(--ease-precise),
+      border-color 300ms var(--ease-precise);
+  }
+  .section-link::after {
+    content: '';
+    position: absolute;
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: 8px;
+    height: 1px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 400ms var(--ease-precise);
+  }
+  .section-link[aria-current] {
+    color: var(--color-ink);
+  }
+  .section-link[aria-current]:not(.section-link-cta)::after {
+    transform: scaleX(1);
+  }
+  .section-link-cta {
+    margin-left: 0.25rem;
+    border-color: var(--color-hairline-strong);
+    color: var(--color-ink);
+  }
+  .section-link:focus-visible {
+    outline: 1px solid var(--color-ink);
+    outline-offset: -1px;
+  }
+  @media (hover: hover) {
+    .section-link:hover {
+      color: var(--color-ink);
+    }
+    .section-link-cta:hover {
+      border-color: var(--color-ink);
+    }
+  }
+
+  /* --- Copy reference -------------------------------------------------- */
+  /* One fixed glyph slot: copy icon at rest, a check once copied */
+  .copy-glyph,
+  .copy-done {
+    transition:
+      opacity 300ms var(--ease-precise),
+      color 300ms var(--ease-precise);
+  }
+  .copy-done {
+    opacity: 0;
+  }
+  .copy-ref:focus-visible {
+    outline: 1px solid var(--color-ink);
+    outline-offset: -1px;
+  }
+  .copy-ref:focus-visible .copy-slot {
+    color: var(--color-ink);
+  }
+  @media (hover: hover) {
+    .copy-ref {
+      cursor: copy;
+    }
+    .copy-ref:hover .copy-slot {
+      color: var(--color-ink);
+    }
+  }
+  /* Copied wins over hover/focus */
+  .copy-ref[data-copied] .copy-glyph {
+    opacity: 0;
+  }
+  .copy-ref[data-copied] .copy-done {
+    opacity: 1;
+  }
+  .copy-ref[data-copied] .copy-slot {
+    color: var(--color-ink);
+  }
+  /* Firefox renders button text unselectable; the no-clipboard fallback
+     selects it */
+  [data-copy-text] {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  /* --- Pager ----------------------------------------------------------- */
+  .pager-arrow {
+    transition: transform 400ms var(--ease-precise), color 300ms var(--ease-precise);
+  }
+  @media (hover: hover) {
+    .pager-link:hover .pager-arrow {
+      color: var(--color-ink);
+      transform: translateX(-4px);
+    }
+    .pager-link:hover .pager-arrow-next {
+      transform: translateX(4px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pager-arrow,
+    .section-link::after {
+      transition: none;
+    }
+  }
+  :global(html[data-motion='off']) .pager-arrow {
+    transform: none !important;
+  }
+</style>
