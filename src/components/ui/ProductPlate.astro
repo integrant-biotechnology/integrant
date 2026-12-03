@@ -10,7 +10,7 @@
 // draw-on SVGs would stack getTotalLength calls and scroll triggers).
 // Zero client JS; currentColor keeps it correct in both themes and inside
 // contrast bands.
-import { plateCaption, type Product } from '../../data/products';
+import { PRODUCTS, plateCaption, type Product } from '../../data/products';
 import { getDrawing } from '../../data/product-drawings';
 import ReadoutText from './ReadoutText.astro';
 
@@ -31,6 +31,10 @@ const drawing = getDrawing(product.slug);
 const catalogue = plateCaption(product);
 
 const draw = mode !== 'thumb';
+// Figure number on the title block: the continuous catalogue index (01–11)
+const fig = String(PRODUCTS.findIndex((p) => p.slug === product.slug) + 1).padStart(2, '0');
+// Card and hero plates take the pointer inspection layer (plate-inspect.ts)
+const inspect = mode !== 'thumb';
 const aspect =
   mode === 'hero' ? 'aspect-[4/5]' : mode === 'card' ? (compact ? 'aspect-[16/10] xl:aspect-square' : 'aspect-[4/3]') : '';
 const pad = mode === 'thumb' ? 'p-1.5' : compact ? 'py-5 md:py-6' : 'py-8 md:py-10';
@@ -41,18 +45,30 @@ const pad = mode === 'thumb' ? 'p-1.5' : compact ? 'py-5 md:py-6' : 'py-8 md:py-
     <figure
       class={`product-plate relative flex flex-col overflow-hidden border border-hairline bg-inset ${aspect} ${className}`}
       data-mode={mode}
+      {...inspect ? { 'data-inspect': true } : {}}
     >
-      {mode !== 'thumb' && (
-        <>
-          <span class="corner corner-tl border-hairline-strong" aria-hidden="true" />
-          <span class="corner corner-br border-hairline-strong" aria-hidden="true" />
-        </>
-      )}
-
-      <div class={`flex min-h-0 flex-1 items-center justify-center ${pad}`}>
+      <div class={`plate-field relative flex min-h-0 flex-1 items-center justify-center ${pad}`}>
+        {/* Registration corners frame the drawing field, not the title
+            block, so the bottom-right mark never sits on the caption */}
+        {mode !== 'thumb' && (
+          <>
+            <span class="corner corner-tl border-hairline-strong" aria-hidden="true" />
+            <span class="corner corner-br border-hairline-strong" aria-hidden="true" />
+          </>
+        )}
+        {inspect && (
+          <span class="plate-overlay" aria-hidden="true">
+            <span class="plate-spot" />
+            <span class="plate-ruler plate-ruler-x" />
+            <span class="plate-ruler plate-ruler-y" />
+            <span class="plate-line plate-line-x" />
+            <span class="plate-line plate-line-y" />
+            <span class="plate-coord readout text-xs" data-plate-coord />
+          </span>
+        )}
         <svg
           viewBox={drawing.viewBox}
-          class="h-full max-h-full w-auto text-ink-2"
+          class="plate-drawing h-full max-h-full w-auto text-ink-2"
           fill="none"
           stroke="currentColor"
           stroke-width="1.5"
@@ -78,12 +94,15 @@ const pad = mode === 'thumb' ? 'p-1.5' : compact ? 'py-5 md:py-6' : 'py-8 md:py-
       </div>
 
       {mode !== 'thumb' && (
-        <figcaption class="relative border-t border-hairline px-5 py-3">
-          {/* Every product is a drawing, so the caption carries only the
-              catalogue readout: full width, wrapping on phones, one line
-              from sm so cards in a row stay aligned (two in the narrow
-              four-up grid, where one line would truncate) */}
-          <span class:list={['readout block text-xs text-platinum', compact ? 'sm:line-clamp-2' : 'sm:line-clamp-1']} title={catalogue}>
+        <figcaption class="relative flex items-stretch border-t border-hairline">
+          {/* Engineering title block: figure number, then the catalogue
+              readout — full width, wrapping on phones, one line from sm so
+              cards in a row stay aligned (two in the narrow four-up grid,
+              where one line would truncate) */}
+          <span class="readout flex shrink-0 items-center border-r border-hairline px-4 py-3 text-xs tabular-nums text-ink-2">
+            Fig. {fig}
+          </span>
+          <span class:list={['readout block min-w-0 self-center px-4 py-3 text-xs text-platinum', compact ? 'sm:line-clamp-2' : 'sm:line-clamp-1']} title={catalogue}>
             <ReadoutText text={catalogue || product.category} />
           </span>
         </figcaption>
@@ -94,6 +113,132 @@ const pad = mode === 'thumb' ? 'p-1.5' : compact ? 'py-5 md:py-6' : 'py-8 md:py-
 }
 
 <style>
+  /* --- Inspection layer ------------------------------------------------
+     Pointer-driven (plate-inspect.ts writes --mx/--my in 0–1 and toggles
+     data-inspecting) and only ever wired on fine pointers with motion on.
+     Hairlines and greys only; nothing here takes the pointer. */
+  .plate-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 300ms var(--ease-precise);
+  }
+  .product-plate[data-inspecting] .plate-overlay {
+    opacity: 1;
+  }
+  .plate-spot {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      circle at calc(var(--mx, 0.5) * 100%) calc(var(--my, 0.5) * 100%),
+      color-mix(in srgb, var(--color-ink) 9%, transparent),
+      transparent 42%
+    );
+  }
+  .plate-line {
+    position: absolute;
+    background: var(--color-hairline-strong);
+  }
+  .plate-line-x {
+    left: 0;
+    right: 0;
+    height: 1px;
+    top: calc(var(--my, 0.5) * 100%);
+  }
+  .plate-line-y {
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    left: calc(var(--mx, 0.5) * 100%);
+  }
+  /* Edge rulers: a tick every 5%, a longer one every 25% */
+  .plate-ruler {
+    position: absolute;
+    color: var(--color-hairline-strong);
+  }
+  .plate-ruler-x {
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 10px;
+    background:
+      repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 25%) top / 100% 10px no-repeat,
+      repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 5%) top / 100% 5px no-repeat;
+  }
+  .plate-ruler-y {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 10px;
+    background:
+      repeating-linear-gradient(180deg, currentColor 0 1px, transparent 1px 25%) left / 10px 100% no-repeat,
+      repeating-linear-gradient(180deg, currentColor 0 1px, transparent 1px 5%) left / 5px 100% no-repeat;
+  }
+  /* The live readout needs room: hidden on narrow plates (four-up cards) */
+  .plate-field {
+    container-type: inline-size;
+  }
+  @container (max-width: 380px) {
+    .plate-coord {
+      display: none;
+    }
+  }
+  .plate-coord {
+    position: absolute;
+    top: 14px;
+    right: 18px;
+    color: var(--color-ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .plate-drawing {
+    transition:
+      transform 600ms var(--ease-precise),
+      color 300ms var(--ease-precise);
+  }
+  .product-plate .corner {
+    transition:
+      width 400ms var(--ease-precise),
+      height 400ms var(--ease-precise),
+      border-color 400ms var(--ease-precise);
+  }
+  /* Hover and keyboard focus read the same: corners open out, the drawing
+     comes forward a touch and brightens to full ink. */
+  :global(a:focus-visible) .product-plate .corner {
+    width: 24px;
+    height: 24px;
+    border-color: var(--color-ink);
+  }
+  :global(a:focus-visible) .product-plate .plate-drawing {
+    color: var(--color-ink);
+  }
+  @media (hover: hover) {
+    .product-plate[data-inspect]:hover .corner,
+    :global(a:hover) .product-plate[data-inspect] .corner {
+      width: 24px;
+      height: 24px;
+      border-color: var(--color-ink);
+    }
+    .product-plate[data-inspect]:hover .plate-drawing,
+    :global(a:hover) .product-plate[data-inspect] .plate-drawing {
+      transform: scale(1.025);
+      color: var(--color-ink);
+    }
+  }
+  :global(html[data-motion='off']) .product-plate .plate-drawing {
+    transform: none !important;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .plate-drawing,
+    .product-plate .corner {
+      transition: none;
+    }
+    .product-plate .plate-drawing {
+      transform: none !important;
+    }
+  }
+
   /* Thumbs scale a 1.5-unit stroke down to a hairline that vanishes at
      48–64px; hold it at a constant screen width instead. */
   .product-plate[data-mode='thumb'] path {

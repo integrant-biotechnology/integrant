@@ -330,4 +330,9 @@ export async function initMotion(): Promise<void> {
       });
     });
   }
+
+  // --- Plate inspection (fine pointers only; lazy, tiny) ---
+  if (document.querySelector('.product-plate[data-inspect]')) {
+    import('./plate-inspect').then((m) => m.initPlateInspect()).catch(() => {});
+  }
 }
