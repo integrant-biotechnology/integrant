@@ -4,8 +4,8 @@
   Integrant design tokens — "Monolith"
   Source of truth: brand/Integrant Brand Board.png
   Palette is strictly #000000 / #FFFFFF plus the grayscale ramp between.
-  One sanctioned exception (premium-redesign brief, Aug 2026): the dark-theme
-  ink is warm white #f5f5f2 — still hueless to the eye, never a colour.
+  The dark-theme ink is the neutral off-white #f5f5f5 (Dec 2026: the earlier
+  warm #f5f5f5 exception was dropped — every value here has R = G = B).
   --color-platinum is a pure-gray accent step, remapped darker in light mode
   so its role (a silvered emphasis above ink-2) keeps WCAG AA everywhere.
 */
@@ -25,15 +25,15 @@
   --color-inset: #131313;
   --color-void: #000000;
 
-  --color-ink: #f5f5f2;
-  --color-ink-2: rgb(245 245 242 / 0.78);
-  --color-ink-3: rgb(245 245 242 / 0.66);
-  --color-hairline: rgb(245 245 242 / 0.1);
-  --color-hairline-strong: rgb(245 245 242 / 0.24);
+  --color-ink: #f5f5f5;
+  --color-ink-2: rgb(245 245 245 / 0.78);
+  --color-ink-3: rgb(245 245 245 / 0.66);
+  --color-hairline: rgb(245 245 245 / 0.1);
+  --color-hairline-strong: rgb(245 245 245 / 0.24);
   /* Interactive-control boundaries (inputs, ghost buttons): >=3:1 against
      every surface — WCAG 1.4.11 non-text contrast. Layout hairlines stay
      subtle; controls must be findable. */
-  --color-hairline-control: rgb(245 245 242 / 0.42);
+  --color-hairline-control: rgb(245 245 245 / 0.42);
   /* Platinum accent: metric numerals, product indices, hover-lit readouts */
   --color-platinum: #cfcfcf;
   /* TRAP: because --color-base exists, the class `text-base` compiles as
@@ -89,12 +89,12 @@
   --color-base: #050505;
   --color-raised: #0c0c0c;
   --color-inset: #131313;
-  --color-ink: #f5f5f2;
-  --color-ink-2: rgb(245 245 242 / 0.78);
-  --color-ink-3: rgb(245 245 242 / 0.66);
-  --color-hairline: rgb(245 245 242 / 0.1);
-  --color-hairline-strong: rgb(245 245 242 / 0.24);
-  --color-hairline-control: rgb(245 245 242 / 0.42);
+  --color-ink: #f5f5f5;
+  --color-ink-2: rgb(245 245 245 / 0.78);
+  --color-ink-3: rgb(245 245 245 / 0.66);
+  --color-hairline: rgb(245 245 245 / 0.1);
+  --color-hairline-strong: rgb(245 245 245 / 0.24);
+  --color-hairline-control: rgb(245 245 245 / 0.42);
   --color-platinum: #cfcfcf;
   --motif: #ffffff;
   --motif-opacity: 0.03;
@@ -133,12 +133,12 @@
   --color-base: #000000;
   --color-raised: #070707;
   --color-inset: #0e0e0e;
-  --color-ink: #f5f5f2;
-  --color-ink-2: rgb(245 245 242 / 0.78);
-  --color-ink-3: rgb(245 245 242 / 0.66);
-  --color-hairline: rgb(245 245 242 / 0.1);
-  --color-hairline-strong: rgb(245 245 242 / 0.24);
-  --color-hairline-control: rgb(245 245 242 / 0.42);
+  --color-ink: #f5f5f5;
+  --color-ink-2: rgb(245 245 245 / 0.78);
+  --color-ink-3: rgb(245 245 245 / 0.66);
+  --color-hairline: rgb(245 245 245 / 0.1);
+  --color-hairline-strong: rgb(245 245 245 / 0.24);
+  --color-hairline-control: rgb(245 245 245 / 0.42);
   --color-platinum: #cfcfcf;
   --motif: #ffffff;
   --motif-opacity: 0.035;
@@ -674,7 +674,7 @@
   }
   .site-nav[data-scrolled='true'] {
     --nav-bg: rgb(12 12 12 / 0.92);
-    --nav-border: rgb(245 245 242 / 0.1);
+    --nav-border: rgb(245 245 245 / 0.1);
   }
   .site-nav[data-scrolled='true'][data-theme='light'] {
     --nav-bg: rgb(255 255 255 / 0.92);
