@@ -94,16 +94,22 @@ const pad = mode === 'thumb' ? 'p-1.5' : compact ? 'py-5 md:py-6' : 'py-8 md:py-
       </div>
 
       {mode !== 'thumb' && (
-        <figcaption class="relative flex items-stretch border-t border-hairline">
+        <figcaption class:list={['relative flex items-stretch border-t border-hairline', compact && 'xl:min-h-[4.75rem]']}>
           {/* Engineering title block: figure number, then the catalogue
               readout — full width, wrapping on phones, one line from sm so
               cards in a row stay aligned (two in the narrow four-up grid,
-              where one line would truncate) */}
+              where one line would truncate; there the block keeps a
+              two-line height so every drawing field in the row matches) */}
           <span class="readout flex shrink-0 items-center border-r border-hairline px-4 py-3 text-xs tabular-nums text-ink-2">
             Fig. {fig}
           </span>
-          <span class:list={['readout block min-w-0 self-center px-4 py-3 text-xs text-platinum', compact ? 'sm:line-clamp-2' : 'sm:line-clamp-1']} title={catalogue}>
-            <ReadoutText text={catalogue || product.category} />
+          {/* Padding on the wrapper, clamp on the text: line-clamp clips at
+              the padding edge, so padding on the clamped box would let the
+              top of a third line show through. */}
+          <span class="block min-w-0 self-center px-4 py-3">
+            <span class:list={['readout block text-xs text-platinum', compact ? 'sm:line-clamp-2' : 'sm:line-clamp-1']} title={catalogue}>
+              <ReadoutText text={catalogue || product.category} />
+            </span>
           </span>
         </figcaption>
       )}
