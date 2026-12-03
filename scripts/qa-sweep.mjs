@@ -60,7 +60,7 @@ console.log('sweep done:', problems.length, 'problems');
 for (const width of [390, 768, 1024]) {
   const ctx = await browser.newContext({ viewport: { width, height: 844 } });
   const page = await ctx.newPage();
-  for (const route of ['/', '/contact', '/for-surgeons', '/products/med-tech/archit']) {
+  for (const route of ['/', '/contact', '/for-surgeons', '/products', '/products/med-tech/archit']) {
     await page.goto(BASE + route + '?motion=off', { waitUntil: 'load' });
     await page.evaluate(async () => {
       for (let y = 0; y <= document.body.scrollHeight; y += 500) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); }

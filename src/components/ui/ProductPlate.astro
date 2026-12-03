@@ -10,28 +10,30 @@
 // draw-on SVGs would stack getTotalLength calls and scroll triggers).
 // Zero client JS; currentColor keeps it correct in both themes and inside
 // contrast bands.
-import type { Product } from '../../data/products';
+import { plateCaption, type Product } from '../../data/products';
 import { getDrawing } from '../../data/product-drawings';
+import ReadoutText from './ReadoutText.astro';
 
 interface Props {
   product: Product;
   mode?: 'hero' | 'card' | 'thumb';
+  /** Card mode only: a shorter 16:10 frame for wide two-up cards (square
+      from xl, where the grid goes four-up and cards are narrow). */
+  compact?: boolean;
   class?: string;
 }
 
-const { product, mode = 'card', class: className = '' } = Astro.props;
+const { product, mode = 'card', compact = false, class: className = '' } = Astro.props;
 const drawing = getDrawing(product.slug);
 
-// Catalogue-flavoured edge readout: prefer an explicit catalogue range,
-// fall back to the first spec value. Objective attributes only (TGA).
-const catalogue =
-  product.specs.find((s) => /catalogue|range/i.test(s.label))?.value ??
-  product.specs[0]?.value ??
-  '';
+// Catalogue-flavoured edge readout: an explicit catalogue range, else the
+// first spec that does not repeat the category. Objective attributes only (TGA).
+const catalogue = plateCaption(product);
 
 const draw = mode !== 'thumb';
-const aspect = mode === 'hero' ? 'aspect-[4/5]' : mode === 'card' ? 'aspect-[4/3]' : '';
-const pad = mode === 'thumb' ? 'p-1.5' : 'py-8 md:py-10';
+const aspect =
+  mode === 'hero' ? 'aspect-[4/5]' : mode === 'card' ? (compact ? 'aspect-[16/10] xl:aspect-square' : 'aspect-[4/3]') : '';
+const pad = mode === 'thumb' ? 'p-1.5' : compact ? 'py-5 md:py-6' : 'py-8 md:py-10';
 ---
 
 {
@@ -79,11 +81,23 @@ const pad = mode === 'thumb' ? 'p-1.5' : 'py-8 md:py-10';
         <figcaption class="relative border-t border-hairline px-5 py-3">
           {/* Every product is a drawing, so the caption carries only the
               catalogue readout: full width, wrapping on phones, one line
-              from sm so cards in a row stay aligned */}
-          <span class="readout block text-xs text-platinum sm:line-clamp-1" title={catalogue}>{catalogue || product.category}</span>
+              from sm so cards in a row stay aligned (two in the narrow
+              four-up grid, where one line would truncate) */}
+          <span class:list={['readout block text-xs text-platinum', compact ? 'sm:line-clamp-2' : 'sm:line-clamp-1']} title={catalogue}>
+            <ReadoutText text={catalogue || product.category} />
+          </span>
         </figcaption>
       )}
       {mode === 'thumb' && <span class="sr-only">{product.name} — technical drawing</span>}
     </figure>
   )
 }
+
+<style>
+  /* Thumbs scale a 1.5-unit stroke down to a hairline that vanishes at
+     48–64px; hold it at a constant screen width instead. */
+  .product-plate[data-mode='thumb'] path {
+    vector-effect: non-scaling-stroke;
+    stroke-width: 1.25px;
+  }
+</style>
