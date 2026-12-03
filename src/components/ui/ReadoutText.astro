@@ -1,0 +1,11 @@
+---
+// Text for uppercase readouts that keeps chemical formulas in their true case.
+import { formulaParts } from '../../data/products';
+
+interface Props {
+  text: string;
+}
+const { text } = Astro.props;
+---
+
+{formulaParts(text).map((part) => (part.formula ? <span class="normal-case">{part.text}</span> : part.text))}

@@ -474,5 +474,38 @@ export const PRODUCT_LINES: { id: ProductLine; label: string; blurb: string }[] 
   },
 ];
 
+/**
+ * The one-line catalogue readout shown under every technical drawing.
+ * Prefers an explicit catalogue range; otherwise the first spec that says
+ * something the card does not already say (a `Type` spec, or any value equal
+ * to the category, would just repeat the heading above it).
+ */
+export const plateCaption = (product: Product): string => {
+  const category = product.category.trim().toLowerCase();
+  const range = product.specs.find((s) => /catalogue|range/i.test(s.label));
+  if (range) return range.value;
+  const informative = product.specs.find(
+    (s) => !/^type$/i.test(s.label) && s.value.trim().toLowerCase() !== category,
+  );
+  return informative?.value ?? product.category;
+};
+
+/** Specs for the detail-page rail: never a `Type` row that repeats the category. */
+export const displaySpecs = (product: Product) =>
+  product.specs.filter(
+    (s) => !(/^type$/i.test(s.label) && s.value.trim().toLowerCase() === product.category.trim().toLowerCase()),
+  );
+
+/**
+ * Splits text so chemical formulas can opt out of uppercase readout styling
+ * ("Ca₁₀(PO₄)₆(OH)₂" must never render as "CA₁₀…"). A formula token is an
+ * element symbol followed by a subscript digit, running to the next space.
+ */
+export const formulaParts = (text: string): { text: string; formula: boolean }[] =>
+  text
+    .split(/([A-Z][a-z]?[₀-₉][^\s,·]*)/)
+    .filter(Boolean)
+    .map((part) => ({ text: part, formula: /^[A-Z][a-z]?[₀-₉]/.test(part) }));
+
 export const getProduct = (slug: string) => PRODUCTS.find((p) => p.slug === slug);
 export const productsByLine = (line: ProductLine) => PRODUCTS.filter((p) => p.line === line);
