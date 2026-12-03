@@ -477,16 +477,14 @@ export const PRODUCT_LINES: { id: ProductLine; label: string; blurb: string }[] 
 /**
  * The one-line catalogue readout shown under every technical drawing.
  * Prefers an explicit catalogue range; otherwise the first spec that says
- * something the card does not already say (a `Type` spec, or any value equal
- * to the category, would just repeat the heading above it).
+ * something the card does not already say (a value equal to the category
+ * would just repeat the heading above it).
  */
 export const plateCaption = (product: Product): string => {
   const category = product.category.trim().toLowerCase();
   const range = product.specs.find((s) => /catalogue|range/i.test(s.label));
   if (range) return range.value;
-  const informative = product.specs.find(
-    (s) => !/^type$/i.test(s.label) && s.value.trim().toLowerCase() !== category,
-  );
+  const informative = product.specs.find((s) => s.value.trim().toLowerCase() !== category);
   return informative?.value ?? product.category;
 };
 
