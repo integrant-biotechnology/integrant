@@ -7,9 +7,10 @@
 //   3. index rows land their card below the nav + sticky bar, at every width
 //   4. a dimmed (filtered-out) index row clears the filter and still lands
 //   5. plate captions never repeat the card's category
-//   6. detail pages: copy-reference buttons work with and without the
+//   6. plate inspection only on fine pointers with motion on
+//   7. detail pages: copy-reference buttons work with and without the
 //      Clipboard API (skipped until the page ships them)
-//   7. zero console/page errors on every built route
+//   8. zero console/page errors on every built route
 //
 // Usage: npx astro preview --port 4322 & node scripts/audit-catalogue.mjs [baseUrl]
 import { chromium } from 'playwright';
@@ -208,6 +209,31 @@ for (const clipboard of [true, false]) {
   await ctx.close();
 }
 console.log('6. copy reference done');
+
+// --- 6b. plate inspection: fine pointer only, never on touch or motion off
+{
+  const cases = [
+    { name: 'desktop', opts: { viewport: { width: 1280, height: 900 } }, q: '?forcevisible', expect: true },
+    { name: 'touch', opts: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, q: '?forcevisible', expect: false },
+    { name: 'motion off', opts: { viewport: { width: 1280, height: 900 } }, q: '?motion=off', expect: false },
+  ];
+  for (const c of cases) {
+    const ctx = await browser.newContext(c.opts);
+    const page = await ctx.newPage();
+    await page.goto(`${BASE}/products${c.q}`, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(2000);
+    const plate = page.locator('#sys-archit .product-plate');
+    await plate.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(600);
+    if (c.opts.hasTouch) await plate.tap();
+    else await plate.hover({ position: { x: 120, y: 90 } });
+    await page.waitForTimeout(500);
+    const on = await plate.evaluate((el) => el.hasAttribute('data-inspecting') || el.style.getPropertyValue('--mx') !== '');
+    if (on !== c.expect) fail(`plate inspection (${c.name}): ${on ? 'active' : 'inactive'}, expected ${c.expect ? 'active' : 'inactive'}`);
+    await ctx.close();
+  }
+}
+console.log('6b. plate inspection done');
 
 // --- 7. console-clean on every route, motion on ---------------------------
 {
