@@ -166,7 +166,7 @@ const specLine = (p: (typeof PRODUCTS)[number]) => {
   <!-- The catalogue: a sticky filter bar over both divisions. The wrapper
        bounds the sticky range, so the bar releases after the last system. -->
   <div id="catalogue" class="relative">
-    <div class="local-bar-wrap catalogue-bar-wrap z-30 px-4 pt-5 md:sticky md:px-6" data-catalogue-bar data-regions-map={JSON.stringify(REGION_NAMES)}>
+    <div class="local-bar-wrap catalogue-bar-wrap z-30 px-4 pt-5 md:sticky" data-catalogue-bar data-regions-map={JSON.stringify(REGION_NAMES)}>
       <div class="local-bar catalogue-bar mx-auto flex h-[3.75rem] max-w-6xl items-center gap-2 px-2 md:px-3">
         <div class="hidden shrink-0 items-center xl:flex" role="group" aria-label="Divisions">
           {

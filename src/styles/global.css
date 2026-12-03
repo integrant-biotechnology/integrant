@@ -568,7 +568,9 @@
      A page's own sticky bar (catalogue filter, system-page sections). In
      flow the wrap overlays the next section's top padding (negative margin
      = its own height) so it never adds a band; from md it sticks, docked
-     under the floating nav by dock-under-nav.ts via --bar-shift. */
+     under the floating nav by dock-under-nav.ts via --bar-top. The wrap's
+     1rem side padding matches the nav shell's calc(100% - 2rem), so the
+     two pills share both edges at every width. */
   .local-bar-wrap {
     margin-bottom: -5rem;
     pointer-events: none;
@@ -589,7 +591,9 @@
   }
   @media (min-width: 48rem) {
     .local-bar-wrap {
-      top: calc(0.75rem + var(--bar-shift, 0px));
+      /* dock-under-nav.ts writes --bar-top; 0.75rem is the no-JS / nav-
+         hidden resting position */
+      top: var(--bar-top, 0.75rem);
       transition: top 500ms var(--ease-precise);
     }
   }
